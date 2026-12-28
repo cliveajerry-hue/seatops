@@ -15,6 +15,8 @@ What gets measured: failed requests, recovery time, lost bookings and double boo
 
 - 3 VMs, Standard_B2as_v2 (2 vCPU, 8 GB), Ubuntu 24.04, 32 GB Premium SSD each, no public IP of their own.
 - One Standard load balancer with one public IP and a cloudapp.azure.com name that stays the same between rebuilds.
+- The load balancer asks the Traefik on each node for `/ping` every 5 seconds. One missed answer takes the node out.
+- One Traefik per node, on the node's own ports 80 and 443. It sends to the page through its Service, which prefers the copy on the same node, so a live node does not send requests to a dead one. By default Traefik goes straight to pod addresses and ignores that preference, so each Service needs the annotation `traefik.io/service.nativelb: "true"`.
 - Ports 80 and 443 are open to everyone. SSH and the Kubernetes API are open only to the current home IP.
 - Terraform state is in Azure Storage in `seatops-state-rg`, locked during changes, with Azure sign-in and no storage keys.
 - k6 runs on the laptop, so killing a node cannot kill the test.
@@ -64,13 +66,26 @@ One phase per session.
 
 ### Phase 1: k3s and HTTPS
 
-- k3s on all 3 nodes with embedded etcd, using Gateway API through the Traefik that comes with k3s
-- cert-manager with Let's Encrypt. Staging for tests, production once
-- Let's Encrypt allows 5 certificates per exact name every 7 days ([rate limits](https://letsencrypt.org/docs/rate-limits/)), so the real certificate is saved between sessions, outside this repo
-- Done when a test page answers over HTTPS and the cluster survives losing one node
+- [x] k3s on all 3 nodes with embedded etcd, using Gateway API through the Traefik that comes with k3s
+- [x] cert-manager with Let's Encrypt. Staging for tests, production once
+- [x] Let's Encrypt allows 5 certificates per exact name every 7 days ([rate limits](https://letsencrypt.org/docs/rate-limits/)), so the real certificate is saved between sessions, outside this repo. A rebuilt cluster served the same serial number and made no certificate request (`results/phase1-rebuild.txt`)
+- [x] A test page answers over HTTPS and the cluster survives losing one node
+
+An idle node uses 1.2 to 1.5 GB in total with k3s, Traefik, cert-manager and the page (`results/phase1-cluster.txt`). Ubuntu alone used about 0.5 GB.
+
+Each node was powered off once, with one request per second from the laptop. This is a DEV check with one run per node, not a final result (`results/phase1-node-test.txt`, raw logs next to it).
+
+| Node off | Requests | Failed | Recovery in seconds |
+|---|---|---|---|
+| 1 | 183 | 1 | 1.0 |
+| 2 | 182 | 2 | 4.0 |
+| 3 | 188 | 1 | 1.0 |
+
+`results/phase1-cluster-bad-1.txt` is a bad run. It asked etcd for its health on port 2379, where k3s gives no answer to that question, so the health lines are empty. The rest of that run shows the same as the good one.
 
 ### Phase 2: LastSeat, basic and hardened
 
+- Must fix: k3s runs one copy of CoreDNS (`results/phase1-cluster.txt`). LastSeat finds PostgreSQL and Redis by name, so names could stop working when the node with that copy dies. Run a copy on every node. The phase 1 page did not need cluster DNS, so its node test does not show this problem
 - Basic: one app pod and one PostgreSQL copy
 - Hardened: several app pods spread over nodes, and PostgreSQL with CloudNativePG, 3 copies and synchronous commits
 - GitHub Actions signs in to Azure with OIDC through a managed identity, with no stored keys

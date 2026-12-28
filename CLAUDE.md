@@ -2,14 +2,18 @@
 
 ## How to run things
 
-Run from Git Bash on Windows, signed in with `az login`.
+Run from Git Bash on Windows, signed in with `az login`. `kubectl` 1.37 must be on the PATH ([download](https://kubernetes.io/releases/download/)).
 
 - `./seatops.sh plan` shows what would change
-- `./seatops.sh up` creates everything. Run it again when the home IP changes, and it updates the firewall
+- `./seatops.sh up` creates everything, up to the test page on HTTPS. Run it again when the home IP changes, and it updates the firewall
 - `./seatops.sh down` destroys everything except the state storage
 - `./seatops.sh status` lists what is running and its cost per hour
 - `./seatops.sh ssh 1` opens a shell on node 1 (also 2 and 3)
-- `./cost_test.sh` tests the cost list
+- `kubectl --kubeconfig ~/.kube/seatops.yaml get nodes` talks to the cluster. `up` writes that file and `down` removes it
+- `./cluster_check.sh` checks a running cluster and writes `results/phase1-cluster.txt`
+- `./node_test.sh` powers off each node in turn while the laptop sends requests, about 10 minutes
+- `./cost_test.sh` tests the cost list, `./recovery_test.sh` tests the recovery calculation
+- The real certificate and its key are saved in `~/.seatops`, outside the repo. If that file is lost, `up` asks Let's Encrypt for a new one
 - `terraform fmt -recursive` and `gitleaks dir .` before a commit
 - Trivy security scan, from WSL because Windows Smart App Control blocks it: `docker run --rm -v "$PWD:/src:ro" -w /src aquasec/trivy:0.77.0 fs --scanners misconfig,secret --severity MEDIUM,HIGH,CRITICAL --skip-dirs '**/.terraform' /src`
 
