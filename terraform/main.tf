@@ -99,14 +99,24 @@ resource "azurerm_lb_backend_address_pool" "nodes" {
   loadbalancer_id = azurerm_lb.main.id
 }
 
-resource "azurerm_lb_probe" "tcp" {
-  for_each = local.lb_ports
+# Asks the Traefik on each node if it is alive. One missed answer takes the node out.
+resource "azurerm_lb_probe" "traefik" {
+  name                = "traefik"
+  loadbalancer_id     = azurerm_lb.main.id
+  protocol            = "Http"
+  port                = 8080
+  request_path        = "/ping"
+  interval_in_seconds = 5
+  probe_threshold     = 1
+}
 
-  name                = each.key
+resource "azurerm_lb_probe" "k8s_api" {
+  name                = "k8s-api"
   loadbalancer_id     = azurerm_lb.main.id
   protocol            = "Tcp"
-  port                = each.value
+  port                = 6443
   interval_in_seconds = 5
+  probe_threshold     = 1
 }
 
 resource "azurerm_lb_rule" "tcp" {
@@ -119,7 +129,7 @@ resource "azurerm_lb_rule" "tcp" {
   backend_port                   = each.value
   frontend_ip_configuration_name = "public"
   backend_address_pool_ids       = [azurerm_lb_backend_address_pool.nodes.id]
-  probe_id                       = azurerm_lb_probe.tcp[each.key].id
+  probe_id                       = each.key == "k8s-api" ? azurerm_lb_probe.k8s_api.id : azurerm_lb_probe.traefik.id
   disable_outbound_snat          = true
 }
 
@@ -159,7 +169,8 @@ resource "azurerm_network_interface" "node" {
   ip_configuration {
     name                          = "internal"
     subnet_id                     = azurerm_subnet.nodes.id
-    private_ip_address_allocation = "Dynamic"
+    private_ip_address_allocation = "Static"
+    private_ip_address            = "10.0.1.1${count.index + 1}" # etcd needs addresses that never change
   }
 }
 
