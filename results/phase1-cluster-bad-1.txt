@@ -1,0 +1,64 @@
+Phase 1 cluster check.
+Commit: 6419515
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2026-12-28T20:08:41Z
+
+== nodes
+NAME       STATUS  ROLES               VERSION       INTERNAL-IP
+seatops-1  Ready   control-plane,etcd  v1.37.4+k3s1  10.0.1.11
+seatops-2  Ready   control-plane,etcd  v1.37.4+k3s1  10.0.1.12
+seatops-3  Ready   control-plane,etcd  v1.37.4+k3s1  10.0.1.13
+seatops-1 etcd voting member: True
+seatops-2 etcd voting member: True
+seatops-3 etcd voting member: True
+
+== etcd health and memory in MB, with nothing using the page
+seatops-1: etcd 
+               total        used        free      shared  buff/cache   available
+Mem:            7882        1474        4954           4        1724        6408
+seatops-2: etcd 
+               total        used        free      shared  buff/cache   available
+Mem:            7882        1249        5352           4        1547        6632
+seatops-3: etcd 
+               total        used        free      shared  buff/cache   available
+Mem:            7882        1213        5511           4        1422        6668
+
+== copies
+NAME      WANTED   REPLICAS
+traefik   3        <none>
+coredns   <none>   1
+page-c9g5d Running seatops-1
+page-js8vh Running seatops-3
+page-v4c2t Running seatops-2
+
+== public name from a pod on each node
+pod on seatops-1: 404 404 404 404 404 404 404 404 404 404 
+pod on seatops-2: 404 404 404 404 404 404 404 404 404 404 
+pod on seatops-3: 404 404 404 404 404 404 404 404 404 404 
+
+== page over HTTPS from the laptop
+status 200, certificate check 0 (0 is valid)
+subject=CN=seatops-c4c822a50f.belgiumcentral.cloudapp.azure.com
+issuer=C=US, O=Let's Encrypt, CN=YR1
+serial=05EC076D7A1BBD8853C2076544AD110DC560
+notBefore=Dec 28 19:06:55 2026 GMT
+notAfter=Mar 28 19:06:54 2027 GMT
+X509v3 Subject Alternative Name: 
+    DNS:seatops-c4c822a50f.belgiumcentral.cloudapp.azure.com
+certificate requests in this cluster: certificaterequest.cert-manager.io/seatops-staging-1 certificaterequest.cert-manager.io/seatops-tls-1
+
+== which node's page answers each Traefik, 30 requests per node
+sent to seatops-1: Traefik on seatops-1, page on seatops-1: 30
+sent to seatops-2: Traefik on seatops-2, page on seatops-2: 30
+sent to seatops-3: Traefik on seatops-3, page on seatops-3: 30
+
+== the same with native load balancing off, to show that it matters
+sent to seatops-1: Traefik on seatops-1, page on seatops-1: 10
+sent to seatops-1: Traefik on seatops-1, page on seatops-2: 10
+sent to seatops-1: Traefik on seatops-1, page on seatops-3: 10
+sent to seatops-2: Traefik on seatops-2, page on seatops-1: 10
+sent to seatops-2: Traefik on seatops-2, page on seatops-2: 9
+sent to seatops-2: Traefik on seatops-2, page on seatops-3: 11
+sent to seatops-3: Traefik on seatops-3, page on seatops-1: 10
+sent to seatops-3: Traefik on seatops-3, page on seatops-2: 10
+sent to seatops-3: Traefik on seatops-3, page on seatops-3: 10

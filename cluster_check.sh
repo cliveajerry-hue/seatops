@@ -20,8 +20,10 @@ node_state() {
   # shellcheck disable=SC2016 # expands on the node
   ./seatops.sh ssh "$1" 'sudo bash -c '\''
     tls=/var/lib/rancher/k3s/server/tls/etcd
-    echo "$(hostname): etcd $(curl -s --cacert $tls/server-ca.crt --cert $tls/client.crt --key $tls/client.key https://127.0.0.1:2379/health)"
+    health=$(curl -sS --cacert $tls/server-ca.crt --cert $tls/client.crt --key $tls/client.key https://127.0.0.1:2382/health)
+    echo "$(hostname): up $(cut -d. -f1 /proc/uptime) s, etcd $health"
     free -m | sed -n "1,2p"
+    grep -q "\"health\":\"true\"" <<<"$health"
   '\'''
 }
 
