@@ -1,0 +1,100 @@
+# The Gateway and the phase 1 test page. The page says which node answered.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: web
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: web
+  namespace: web
+spec:
+  gatewayClassName: traefik
+  listeners:
+    # Traefik matches these to its own ports. The nodes expose 8000 as 80 and 8443 as 443.
+    - name: http # only for Let's Encrypt
+      protocol: HTTP
+      port: 8000
+    - name: https
+      protocol: HTTPS
+      port: 8443
+      tls:
+        certificateRefs:
+          - name: seatops-tls
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: page
+  namespace: web
+spec:
+  parentRefs:
+    - name: web
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: page
+          port: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: page
+  namespace: web
+  annotations:
+    # By default Traefik sends to pod addresses itself and ignores trafficDistribution.
+    traefik.io/service.nativelb: "true"
+spec:
+  trafficDistribution: PreferSameNode
+  selector:
+    app: page
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: page
+  namespace: web
+spec:
+  selector:
+    matchLabels:
+      app: page
+  template:
+    metadata:
+      labels:
+        app: page
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: page
+          image: docker.io/traefik/whoami:v1.12.0@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44
+          args: ["--port=8080"]
+          env:
+            - name: WHOAMI_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]

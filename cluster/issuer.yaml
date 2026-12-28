@@ -1,0 +1,19 @@
+# Template. seatops.sh fills in NAME and SERVER, once for staging and once for the real certificate.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: NAME
+  namespace: web
+spec:
+  acme:
+    server: SERVER
+    privateKeySecretRef:
+      name: NAME-account
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            parentRefs:
+              - kind: Gateway
+                name: web
+                namespace: web
+                sectionName: http

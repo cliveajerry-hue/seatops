@@ -1,0 +1,4 @@
+# k3s only reads HelmChart and HelmChartConfig objects from kube-system.
+KSV-0037
+# Images come from Docker Hub, pinned by digest.
+KSV-0125

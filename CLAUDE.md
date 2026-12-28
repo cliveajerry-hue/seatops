@@ -11,7 +11,7 @@ Run from Git Bash on Windows, signed in with `az login`.
 - `./seatops.sh ssh 1` opens a shell on node 1 (also 2 and 3)
 - `./cost_test.sh` tests the cost list
 - `terraform fmt -recursive` and `gitleaks dir .` before a commit
-- Trivy security scan, from WSL because Windows Smart App Control blocks it: `docker run --rm -v "$PWD:/src:ro" aquasec/trivy:0.77.0 fs --scanners misconfig,secret --severity MEDIUM,HIGH,CRITICAL --skip-dirs '**/.terraform' /src`
+- Trivy security scan, from WSL because Windows Smart App Control blocks it: `docker run --rm -v "$PWD:/src:ro" -w /src aquasec/trivy:0.77.0 fs --scanners misconfig,secret --severity MEDIUM,HIGH,CRITICAL --skip-dirs '**/.terraform' /src`
 
 Never touch `alertsense-rg`. Never put a certificate, private key, kubeconfig or any other secret in this repo.
 

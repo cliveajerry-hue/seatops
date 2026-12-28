@@ -1,0 +1,32 @@
+# Settings for the Traefik that comes with k3s. One copy per node, listening on the node's own ports,
+# so the Azure health check of a node says something about the Traefik on that same node.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    deployment:
+      kind: DaemonSet
+    updateStrategy:
+      rollingUpdate:
+        maxUnavailable: 1 # two copies cannot share the node's ports during an update
+        maxSurge: 0
+    service:
+      spec:
+        type: ClusterIP # LoadBalancer would start ServiceLB, which can forward to a dead node
+    ports:
+      traefik:
+        hostPort: 8080 # /ping for the Azure health check. The firewall keeps the internet out
+      web:
+        hostPort: 80
+      websecure:
+        hostPort: 443
+    providers:
+      kubernetesGateway:
+        enabled: true
+      kubernetesIngress:
+        enabled: false
+    gateway:
+      enabled: false # page.yaml has the Gateway

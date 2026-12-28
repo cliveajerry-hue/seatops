@@ -8,11 +8,14 @@ LOCATION=belgiumcentral
 STATE_RG=seatops-state-rg
 KEY="$HOME/.ssh/seatops_ed25519"
 KNOWN_HOSTS="$HOME/.ssh/seatops_known_hosts"
+WIN_HOME=$(cygpath -m "$HOME") # kubectl is a Windows program
+KUBE="$WIN_HOME/.kube/seatops.yaml"
+SAVED_CERT="$WIN_HOME/.seatops/seatops-tls.yaml" # holds the private key, so it stays outside the repo
 
 usage() {
   cat <<'USAGE'
 ./seatops.sh plan        show what up would change
-./seatops.sh up          create everything, or point the firewall at your current IP
+./seatops.sh up          create the cluster and the page, or point the firewall at your current IP
 ./seatops.sh down        destroy everything except the state storage
 ./seatops.sh status      list what is running and its cost per hour
 ./seatops.sh ssh N [cmd] open a shell on node 1, 2 or 3, or run a command there
@@ -21,6 +24,14 @@ USAGE
 
 azt() { az "$@" -o tsv | tr -d '\r'; }
 tf() { terraform -chdir=terraform "$@"; }
+kc() { kubectl --kubeconfig "$KUBE" "$@"; }
+
+node_ssh() { # NODE [command]
+  local node=$1
+  shift
+  ssh -i "$KEY" -p "5000$node" -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+    -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$KNOWN_HOSTS" "seatops@$HOST" "$@"
+}
 
 my_ip() {
   local ip
@@ -81,6 +92,79 @@ prepare() {
   done
 }
 
+fetch_k3s() { # NODE
+  local tries=20
+  until node_ssh "$1" true 2>/dev/null; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || { echo "Node $1 does not answer on SSH." >&2; return 1; }
+    sleep 5
+  done
+  node_ssh "$1" "sudo bash -s fetch" <cluster/install-k3s.sh
+}
+
+start_k3s() { # NODE [TOKEN]. The token goes over stdin, so it is in no command line, log or local file.
+  { printf 'export K3S_TOKEN=%q\n' "${2:-}"; cat cluster/install-k3s.sh; } |
+    node_ssh "$1" "sudo bash -s start $1 $HOST"
+}
+
+issue() { # NAME ACME_SERVER
+  sed "s#NAME#$1#; s#SERVER#$2#" cluster/issuer.yaml | kc apply -f -
+  # A certificate asked for before the issuer is ready waits minutes for the next try.
+  kc -n web wait --for=condition=Ready "issuer/$1" --timeout=120s
+  sed "s#NAME#$1#; s#HOST#$HOST#" cluster/certificate.yaml | kc apply -f -
+  kc -n web wait --for=condition=Ready "certificate/$1" --timeout=300s && return
+  kc -n web describe certificate,certificaterequest,order,challenge >&2
+  # Left in place, cert-manager would keep trying and use up the weekly limit.
+  kc -n web delete certificate "$1"
+  echo "Stopped: no certificate for $1. The reason is above." >&2
+  return 1
+}
+
+cluster_up() {
+  local n token pids=()
+  echo "Downloading k3s on the 3 nodes"
+  for n in 1 2 3; do fetch_k3s "$n" & pids+=($!); done
+  for n in "${pids[@]}"; do wait "$n"; done
+
+  local manifests=/var/lib/rancher/k3s/server/manifests
+  node_ssh 1 "sudo mkdir -p $manifests && sudo tee $manifests/traefik-config.yaml >/dev/null" <cluster/traefik.yaml
+  start_k3s 1
+  token=$(node_ssh 1 sudo cat /var/lib/rancher/k3s/server/token)
+  start_k3s 2 "$token" # one at a time, because etcd adds one member at a time
+  start_k3s 3 "$token"
+
+  mkdir -p "$HOME/.kube" "$HOME/.seatops"
+  (umask 077; node_ssh 1 sudo cat /etc/rancher/k3s/k3s.yaml | sed "s#https://127.0.0.1:6443#https://$HOST:6443#" >"$KUBE")
+  kc wait --for=condition=Ready node/seatops-1 node/seatops-2 node/seatops-3 --timeout=180s
+
+  # cert-manager only looks for the Gateway API when it starts.
+  local crds=(crd/gateways.gateway.networking.k8s.io crd/httproutes.gateway.networking.k8s.io)
+  kc wait --for=create "${crds[@]}" --timeout=300s
+  kc wait --for=condition=Established "${crds[@]}" --timeout=60s
+  kc apply -f cluster/cert-manager.yaml -f cluster/page.yaml
+  kc -n kube-system wait --for=create daemonset/traefik --timeout=300s
+  kc -n kube-system rollout status daemonset/traefik --timeout=300s
+  kc -n web rollout status daemonset/page --timeout=300s
+  kc -n cert-manager wait --for=create deployment/cert-manager deployment/cert-manager-webhook --timeout=300s
+  kc -n cert-manager wait --for=condition=Available deployment --all --timeout=300s
+
+  if ! kc -n web get secret seatops-tls >/dev/null 2>&1; then
+    if [ -f "$SAVED_CERT" ]; then
+      echo "Restoring the saved certificate" # before the Certificate exists, or cert-manager asks for a new one
+      kc create -f "$SAVED_CERT"
+    else
+      issue seatops-staging https://acme-staging-v02.api.letsencrypt.org/directory
+    fi
+  fi
+  issue seatops-tls https://acme-v02.api.letsencrypt.org/directory
+  (umask 077; kc -n web get secret seatops-tls -o yaml | sed -E '/^  (uid|resourceVersion|creationTimestamp):/d' >"$SAVED_CERT.new")
+  grep -q '^  tls.key: .' "$SAVED_CERT.new"
+  mv "$SAVED_CERT.new" "$SAVED_CERT"
+
+  curl -fsS -m 10 --retry 20 --retry-delay 3 --retry-all-errors "https://$HOST/" >/dev/null
+  echo "https://$HOST/ is up"
+}
+
 status() {
   # Lists the whole subscription, so a stray resource in any group shows up. cost.awk skips alertsense-rg.
   local resources
@@ -92,17 +176,24 @@ cmd=${1:-}
 shift || true
 case $cmd in
   plan | up)
+    command -v kubectl >/dev/null || { echo "Stopped: kubectl is not installed. See CLAUDE.md." >&2; exit 1; }
     check_image
     TF_VAR_my_ip=$(my_ip)
     export TF_VAR_my_ip
     prepare
-    if [ "$cmd" = plan ]; then tf plan -input=false "$@"; else tf apply "$@"; fi
+    if [ "$cmd" = plan ]; then
+      tf plan -input=false "$@"
+    else
+      tf apply "$@"
+      HOST=$(tf output -raw hostname)
+      cluster_up
+    fi
     ;;
   down)
     export TF_VAR_my_ip=127.0.0.1 # required input, not used by destroy
     prepare
     tf destroy "$@"
-    rm -f "$KNOWN_HOSTS" # the next VMs have new host keys
+    rm -f "$KNOWN_HOSTS" "$KUBE" # the next cluster has new keys
     status
     ;;
   status) status ;;
@@ -110,9 +201,8 @@ case $cmd in
     [[ ${1:-} =~ ^[123]$ ]] || { usage; exit 1; }
     node=$1
     shift
-    host=$(tf output -raw hostname)
-    exec ssh -i "$KEY" -p "5000$node" -o IdentitiesOnly=yes -o ConnectTimeout=15 \
-      -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$KNOWN_HOSTS" "seatops@$host" "$@"
+    HOST=$(tf output -raw hostname)
+    node_ssh "$node" "$@"
     ;;
   *) usage; exit 1 ;;
 esac
