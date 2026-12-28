@@ -1,0 +1,64 @@
+Phase 1 cluster check.
+Commit: cf370a4
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2026-12-28T20:29:23Z
+
+== nodes
+NAME       STATUS  ROLES               VERSION       INTERNAL-IP
+seatops-1  Ready   control-plane,etcd  v1.37.4+k3s1  10.0.1.11
+seatops-2  Ready   control-plane,etcd  v1.37.4+k3s1  10.0.1.12
+seatops-3  Ready   control-plane,etcd  v1.37.4+k3s1  10.0.1.13
+seatops-1 etcd voting member: True
+seatops-2 etcd voting member: True
+seatops-3 etcd voting member: True
+
+== etcd health and memory in MB, with nothing using the page
+seatops-1: up 197 s, etcd {"health":"true","reason":""}
+               total        used        free      shared  buff/cache   available
+Mem:            7882        1367        5100           4        1684        6515
+seatops-2: up 198 s, etcd {"health":"true","reason":""}
+               total        used        free      shared  buff/cache   available
+Mem:            7882        1221        5370           4        1556        6661
+seatops-3: up 198 s, etcd {"health":"true","reason":""}
+               total        used        free      shared  buff/cache   available
+Mem:            7882        1139        5690           4        1315        6742
+
+== copies
+NAME      WANTED   REPLICAS
+traefik   3        <none>
+coredns   <none>   1
+page-5mnkr Running seatops-2
+page-5nmr2 Running seatops-3
+page-g4jrd Running seatops-1
+
+== public name from a pod on each node
+pod on seatops-1: 404 404 404 404 404 404 404 404 404 404 
+pod on seatops-2: 404 404 404 404 404 404 404 404 404 404 
+pod on seatops-3: 404 404 404 404 404 404 404 404 404 404 
+
+== page over HTTPS from the laptop
+status 200, certificate check 0 (0 is valid)
+subject=CN=seatops-c4c822a50f.belgiumcentral.cloudapp.azure.com
+issuer=C=US, O=Let's Encrypt, CN=YR1
+serial=05EC076D7A1BBD8853C2076544AD110DC560
+notBefore=Dec 28 19:06:55 2026 GMT
+notAfter=Mar 28 19:06:54 2027 GMT
+X509v3 Subject Alternative Name: 
+    DNS:seatops-c4c822a50f.belgiumcentral.cloudapp.azure.com
+certificate requests in this cluster: 
+
+== which node's page answers each Traefik, 30 requests per node
+sent to seatops-1: Traefik on seatops-1, page on seatops-1: 30
+sent to seatops-2: Traefik on seatops-2, page on seatops-2: 30
+sent to seatops-3: Traefik on seatops-3, page on seatops-3: 30
+
+== the same with native load balancing off, to show that it matters
+sent to seatops-1: Traefik on seatops-1, page on seatops-1: 10
+sent to seatops-1: Traefik on seatops-1, page on seatops-2: 10
+sent to seatops-1: Traefik on seatops-1, page on seatops-3: 10
+sent to seatops-2: Traefik on seatops-2, page on seatops-1: 10
+sent to seatops-2: Traefik on seatops-2, page on seatops-2: 10
+sent to seatops-2: Traefik on seatops-2, page on seatops-3: 10
+sent to seatops-3: Traefik on seatops-3, page on seatops-1: 10
+sent to seatops-3: Traefik on seatops-3, page on seatops-2: 10
+sent to seatops-3: Traefik on seatops-3, page on seatops-3: 10
