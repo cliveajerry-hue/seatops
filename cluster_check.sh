@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Checks a running cluster and writes results/phase1-cluster.txt.
+# Checks a running cluster and writes a result file.
+# Usage: ./cluster_check.sh [FILE], default results/phase1-cluster.txt
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./results.sh
 CURL_IMAGE=docker.io/curlimages/curl:8.9.1@sha256:8addc281f0ea517409209f76832b6ddc2cabc3264feb1ebbec2a2521ffad24e4
-out=results/phase1-cluster.txt
+out=${1:-results/phase1-cluster.txt}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
