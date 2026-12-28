@@ -1,0 +1,38 @@
+Phase 0 node check. Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, nothing installed.
+Apply started 2026-12-28T11:18:37Z, apply took 146 s, start to fully destroyed 331 s.
+
+== node 1
+host seatops-1 | cpus 2 | Ubuntu 24.04.5 LTS | ip 10.0.1.5 
+               total        used        free      shared  buff/cache   available
+Mem:            7882         531        7234           3         362        7350
+/dev/root        30G  1.9G   29G   7% /
+3 packets transmitted, 3 received, 0% packet loss, time 2043ms rtt min/avg/max/mdev = 0.517/0.784/1.281/0.351 ms 10.0.1.4 tcp22 ok
+3 packets transmitted, 3 received, 0% packet loss, time 2041ms rtt min/avg/max/mdev = 0.012/0.016/0.020/0.003 ms 10.0.1.5 tcp22 ok
+3 packets transmitted, 3 received, 0% packet loss, time 2041ms rtt min/avg/max/mdev = 0.510/0.548/0.592/0.033 ms 10.0.1.6 tcp22 ok
+outbound: 200
+password login: passwordauthentication no
+ssh ok on try 1
+
+== node 2
+host seatops-2 | cpus 2 | Ubuntu 24.04.5 LTS | ip 10.0.1.6 
+               total        used        free      shared  buff/cache   available
+Mem:            7882         518        7241           3         368        7363
+/dev/root        30G  1.9G   29G   7% /
+3 packets transmitted, 3 received, 0% packet loss, time 2010ms rtt min/avg/max/mdev = 0.512/1.011/1.417/0.375 ms 10.0.1.4 tcp22 ok
+3 packets transmitted, 3 received, 0% packet loss, time 2040ms rtt min/avg/max/mdev = 0.582/0.850/1.305/0.323 ms 10.0.1.5 tcp22 ok
+3 packets transmitted, 3 received, 0% packet loss, time 2042ms rtt min/avg/max/mdev = 0.018/0.029/0.036/0.008 ms 10.0.1.6 tcp22 ok
+outbound: 200
+password login: passwordauthentication no
+ssh ok on try 1
+
+== node 3
+host seatops-3 | cpus 2 | Ubuntu 24.04.5 LTS | ip 10.0.1.4 
+               total        used        free      shared  buff/cache   available
+Mem:            7882         529        7230           3         368        7352
+/dev/root        30G  1.9G   29G   7% /
+3 packets transmitted, 3 received, 0% packet loss, time 2075ms rtt min/avg/max/mdev = 0.018/0.020/0.023/0.002 ms 10.0.1.4 tcp22 ok
+3 packets transmitted, 3 received, 0% packet loss, time 2039ms rtt min/avg/max/mdev = 0.554/0.597/0.662/0.046 ms 10.0.1.5 tcp22 ok
+3 packets transmitted, 3 received, 0% packet loss, time 2042ms rtt min/avg/max/mdev = 0.416/0.508/0.570/0.066 ms 10.0.1.6 tcp22 ok
+outbound: 200
+password login: passwordauthentication no
+ssh ok on try 1
