@@ -1,0 +1,43 @@
+Phase 1 node test. DEV check, not a final result.
+Commit: 82e5123
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2026-12-28T20:11:46Z
+Load: one request per second from the laptop on a fixed clock, new connection each, 5 s timeout
+Power off: az vm stop --skip-shutdown, which gives the node no warning
+Recovery: from the first failed request to the start of 30 good requests in a row
+
+== seatops-1
+20:12:09Z power off asked
+20:12:18Z Azure says it is off
+20:13:33Z nodes: seatops-1 NotReady, seatops-2 Ready, seatops-3 Ready
+20:13:48Z Azure says it is on
+20:14:17Z all 3 nodes Ready and voting in etcd, Traefik and page back on all 3
+requests sent: 183
+failed: 1, of which timeouts: 1
+recovery: 1.0 s
+failed after that recovery: 0
+latest start against the clock: 706 ms
+
+== seatops-2
+20:15:16Z power off asked
+20:15:25Z Azure says it is off
+20:16:40Z nodes: seatops-1 Ready, seatops-2 NotReady, seatops-3 Ready
+20:16:54Z Azure says it is on
+20:17:23Z all 3 nodes Ready and voting in etcd, Traefik and page back on all 3
+requests sent: 182
+failed: 2, of which timeouts: 2
+recovery: 4.0 s
+failed after that recovery: 0
+latest start against the clock: 121 ms
+
+== seatops-3
+20:18:22Z power off asked
+20:18:32Z Azure says it is off
+20:19:47Z nodes: seatops-1 Ready, seatops-2 Ready, seatops-3 NotReady
+20:20:02Z Azure says it is on
+20:20:34Z all 3 nodes Ready and voting in etcd, Traefik and page back on all 3
+requests sent: 188
+failed: 1, of which timeouts: 1
+recovery: 1.0 s
+failed after that recovery: 0
+latest start against the clock: 1031 ms
