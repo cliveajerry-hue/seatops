@@ -21,6 +21,45 @@ What gets measured: failed requests, recovery time, lost bookings and double boo
 - Terraform state is in Azure Storage in `seatops-state-rg`, locked during changes, with Azure sign-in and no storage keys.
 - k6 runs on the laptop, so killing a node cannot kill the test.
 
+### Basic and hardened
+
+`./seatops.sh setup basic` and `./seatops.sh setup hardened` delete LastSeat with all its data and start it again with the same clean test data: one event with 500 free seats and no users. These are all the differences, and `cluster/hardened/kustomization.yaml` holds nothing else.
+
+| | Basic | Hardened |
+|---|---|---|
+| App pods | 1 | 3, never two on one node |
+| PostgreSQL copies | 1 | 3, never two on one node, with automatic failover |
+| When a commit counts | saved on the only copy | saved on the main copy and at least 1 standby |
+| Which copy may take over | there is no other | only one that surely has every confirmed commit |
+| Follows from the pod count | 10 database connections | 30 database connections |
+
+The same in both: the LastSeat image, PostgreSQL 17.12 through CloudNativePG 1.31.0, database settings, resources per pod, health checks, disruption budget rules, test data, one Redis, 3 copies of DNS and 3 copies of the CloudNativePG operator.
+
+- **Commits in hardened** use `method: any`, `number: 1`, `dataDurability: required` and `failoverQuorum: true` ([replication](https://github.com/cloudnative-pg/cloudnative-pg/blob/v1.31.0/docs/src/replication.md), [failover quorum](https://github.com/cloudnative-pg/cloudnative-pg/blob/v1.31.0/docs/src/failover.md)). With one node down there is still one standby, so bookings go on. With two down, bookings stop instead of being confirmed on a single copy.
+- **The operator does the failover**, so it runs 3 copies, one per node. By default it runs one. If that one died together with the main database, nothing would fail over until Kubernetes started it again on another node, after about 5 minutes.
+- **DNS** runs on every node, and each node asks its own copy first.
+- **Dead connections.** LastSeat has no time limit on a query, so one on a dead connection could hang for about 15 minutes, the Linux default. Both setups add `?command_timeout=5` to `DATABASE_URL`, which the driver accepts. If all 10 connections of a pod are stuck, a request can also wait up to 30 seconds for a free one. LastSeat has no setting for that.
+- **Health checks** ask for `/openapi.json`. LastSeat's `/health` fails when Redis is down, so it would take every app pod out because of a cache.
+- **Migrations and test data** are made by one Job before the app starts. The app pods do not migrate.
+- **Secrets.** The operator makes the database password in the cluster. `seatops.sh` makes the JWT key and sends it to the cluster over stdin. Both are new at every switch. Neither is in git, in a log, in a local file or in the Terraform state.
+- **The image** is built from the v1.0.0 tag by GitHub Actions, public, and pinned by digest.
+
+**A dead node in basic.** Kubernetes waits about 5 minutes before it moves pods away from a dead node ([taints and tolerations](https://kubernetes.io/docs/concepts/scheduling-eviction/taint-and-toleration/)). Both setups keep that default. For basic it means:
+
+- If the node with the app pod dies, nobody can book until a new pod starts on another node, after about 5 minutes. Hardened has app pods on the other nodes.
+- If the node with the database dies, nobody can book until that node is back, however long that takes. The data is on that node's disk, so the database cannot move. If the disk is lost, the bookings are lost.
+
+**Bookings with no clear answer.** When a booking times out, LastSeat answers with an error but the booking may still have been saved, for example when the database saved it and the answer got lost. Phase 3 counts every such booking as "unknown" and looks it up in the database. It never counts one as lost. A lost booking is one that LastSeat confirmed and that is not in the database.
+
+### GitHub Actions
+
+**GitHub Actions builds, tests and runs the nightly check. It does not deploy.** `up`, `setup` and `down` run only from the laptop.
+
+- It builds the LastSeat image, checks the Terraform files and scripts, and scans for secrets and unsafe settings.
+- The nightly check signs in to Azure with OIDC, with no stored key, and fails if `seatops-rg` was left running.
+- It cannot deploy, because SSH and the Kubernetes API are open only to the home IP. Creating `seatops-rg` would also need write access to the whole subscription, and that includes `alertsense-rg`.
+- Its identity `seatops-github` is in `seatops-state-rg`, so `down` does not remove it. Only the main branch of this repo can use it. Its one role is Reader on the subscription. It can see `alertsense-rg` but cannot change anything.
+
 ### Memory per node
 
 A node has 7.7 GB usable, and an idle Ubuntu node uses about 0.5 GB (`results/phase0-nodes.txt`). The k3s number comes from the [k3s resource profiling page](https://docs.k3s.io/reference/resource-profiling). The others are estimates until phase 3 measures them.
