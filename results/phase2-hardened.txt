@@ -1,0 +1,85 @@
+Phase 2 booking check. DEV check, not a final result.
+Commit: 1aa243f
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2026-12-29T05:57:57Z
+LastSeat setup: hardened
+
+== what runs where
+app-7c658f857-44dz6     1/1  seatops-2
+app-7c658f857-f69nx     1/1  seatops-1
+app-7c658f857-wf2nm     1/1  seatops-3
+db-1                    1/1  seatops-3
+db-2                    1/1  seatops-1
+db-3                    1/1  seatops-2
+redis-6b66cd56b5-67wsk  1/1  seatops-3
+app ghcr.io/cliveajerry-hue/lastseat@sha256:92cef3769ee77508045ad50491ac2e6cfdfe631720815aa833a63a20049e09e8
+migrate ghcr.io/cliveajerry-hue/lastseat@sha256:92cef3769ee77508045ad50491ac2e6cfdfe631720815aa833a63a20049e09e8
+postgres ghcr.io/cloudnative-pg/postgresql@sha256:9f6f30c5471cb84b79178a22c199ab0849dab41f2a167d7b454678b376a5cc8e
+redis docker.io/library/redis@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669
+PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1), shared_buffers 256MB, synchronous_commit on
+synchronous_standby_names: ANY 1 ("db-1","db-2","db-3")
+standbys: db-2 streaming quorum, db-3 streaming quorum
+app database connections: 30
+DISRUPTION BUDGET   MIN      MAX DOWN   ALLOWED NOW
+app                 <none>   1          1
+db                  1        <none>     1
+db-primary          1        <none>     0
+
+== the same in both setups
+DNS coredns-b665f9f77-bknsh Running seatops-2
+DNS coredns-b665f9f77-pzfjw Running seatops-1
+DNS coredns-b665f9f77-qc2zx Running seatops-3
+DNS copy used by each node: seatops-1 asks the copy for seatops-1, seatops-3 asks the copy for seatops-3, seatops-2 asks the copy for seatops-2, 
+operator cloudnative-pg-6d8845979b-4ckdw Running seatops-2
+operator cloudnative-pg-6d8845979b-926mh Running seatops-3
+operator cloudnative-pg-6d8845979b-cfmcd Running seatops-1
+
+== bookings over https://seatops-c4c822a50f.belgiumcentral.cloudapp.azure.com
+clean test data                                            0 users, 0 bookings, 500 free seats  ok
+ann@example.com registers                                  201   0.50 s  ok
+ann@example.com logs in                                    200   0.52 s  ok
+bob@example.com registers                                  201   0.50 s  ok
+bob@example.com logs in                                    200   0.50 s  ok
+Ann holds seat 1                                           201   0.44 s  ok
+Bob tries to hold seat 1                                   409   0.39 s  ok
+Bob tries to book seat 1                                   409   0.36 s  ok
+Ann confirms seat 1                                        201   0.47 s  ok
+Ann sends the same confirm again                           201   0.39 s  ok
+it is still the same booking                               1  ok
+Bob tries to book seat 1 again                             409   0.39 s  ok
+Bob tries to cancel Ann's booking                          404   0.35 s  ok
+Ann cancels her booking                                    204   0.41 s  ok
+Bob books seat 1, which is free again                      201   0.46 s  ok
+active bookings of seat 1 in the database                  bob@example.com  ok
+
+== command_timeout=5: a confirm while psql holds the row lock of seat 2 for 15 seconds
+Ann holds seat 2                                           201   0.41 s  ok
+Ann confirms seat 2, which is locked                       500   5.41 s  ok
+it took 5 to 7 seconds                                     yes  ok
+the next request, a hold of seat 3                         201   0.51 s  ok
+psql still holds the lock                                  1  ok
+bookings of seat 2 after the timeout                       0  ok
+Ann confirms seat 2 after the lock is gone                 201   0.40 s  ok
+
+== memory in MB, just after the bookings
+seatops-1: used 1676, available 6205, total 7882
+seatops-2: used 1495, available 6386, total 7882
+seatops-3: used 1438, available 6444, total 7882
+POD                      NAME       CPU(cores)   MEMORY(bytes)   
+app-7c658f857-44dz6      app        2m           66Mi            
+app-7c658f857-f69nx      app        3m           68Mi            
+app-7c658f857-wf2nm      app        1m           66Mi            
+db-1                     postgres   28m          117Mi           
+db-2                     postgres   5m           53Mi            
+db-3                     postgres   8m           49Mi            
+redis-6b66cd56b5-67wsk   redis      2m           3Mi             
+NAME                              CPU(cores)   MEMORY(bytes)   
+cloudnative-pg-6d8845979b-4ckdw   3m           32Mi            
+cloudnative-pg-6d8845979b-926mh   1m           19Mi            
+cloudnative-pg-6d8845979b-cfmcd   1m           21Mi            
+NAME                      CPU(cores)   MEMORY(bytes)   
+coredns-b665f9f77-bknsh   1m           11Mi            
+coredns-b665f9f77-pzfjw   1m           11Mi            
+coredns-b665f9f77-qc2zx   1m           11Mi            
+
+RESULT: every check passed

@@ -47,6 +47,7 @@ book_seats() { # columns: start (ms since 1970), seat, status, seconds, booking
   touch "$log.stop"
   wait "$load"
   rm -f "$log.stop"
+  trap - EXIT # it would make the file again
   kc -n lastseat wait --for=condition=Ready cluster/db --timeout=180s
   echo "$(stamp) copies ready: $(kc -n lastseat get cluster db -o 'jsonpath={.status.readyInstances}')"
   echo "standbys now: $(db "SELECT string_agg(application_name || ' ' || state || ' ' || sync_state, ', ') FROM pg_stat_replication")"

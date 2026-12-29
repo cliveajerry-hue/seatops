@@ -1,0 +1,12 @@
+Phase 2 DNS check: do the DNS settings survive a k3s restart on every node?
+Commit: 1aa243f
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2026-12-29T05:54:41Z
+before: DNS copies wanted 3, ready 3, Service preference: PreferSameNode
+seatops-1: k3s restarted at Tue 2026-12-29 05:54:56 UTC
+seatops-2: k3s restarted at Tue 2026-12-29 05:55:09 UTC
+seatops-3: k3s restarted at Tue 2026-12-29 05:55:22 UTC
+node/seatops-1 condition met
+node/seatops-2 condition met
+node/seatops-3 condition met
+after: DNS copies wanted 3, ready 3, Service preference: PreferSameNode
