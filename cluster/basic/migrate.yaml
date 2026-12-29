@@ -1,0 +1,71 @@
+# Runs once, before the app starts: makes the tables and the test data, one event with seats 1 to 500.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: migrate
+  namespace: lastseat
+  labels:
+    step: migrate
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 240
+  template:
+    metadata:
+      labels:
+        app: migrate
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: ghcr.io/cliveajerry-hue/lastseat:v1.0.0@sha256:92cef3769ee77508045ad50491ac2e6cfdfe631720815aa833a63a20049e09e8
+          command: [sh, -ec]
+          args:
+            - |
+              alembic upgrade head
+              python - <<'PY'
+              import asyncio, os
+              from sqlalchemy import text
+              from sqlalchemy.ext.asyncio import create_async_engine
+              from app.bookings import insert_event
+
+              async def main():
+                  engine = create_async_engine(os.environ["DATABASE_URL"])
+                  async with engine.begin() as conn:
+                      if await conn.scalar(text("SELECT count(*) FROM events")) == 0:
+                          await insert_event(conn, "SeatOps test event", 500)
+                  await engine.dispose()
+
+              asyncio.run(main())
+              PY
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-app
+                  key: password
+            - name: DATABASE_URL
+              value: postgresql+asyncpg://lastseat:$(DB_PASSWORD)@db-rw:5432/lastseat?command_timeout=5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: tmp # sh keeps the script above here
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+      volumes:
+        - name: tmp
+          emptyDir: {}

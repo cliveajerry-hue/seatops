@@ -9,14 +9,6 @@ out=${1:-results/phase1-cluster.txt}
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# Runs FUNCTION for nodes 1, 2 and 3 at the same time and prints the answers in order.
-each_node() {
-  local n pids=()
-  for n in 1 2 3; do "$1" "$n" >"$tmp/$1.$n" 2>&1 & pids+=($!); done
-  for n in 1 2 3; do wait "${pids[n - 1]}" || echo "FAILED on node $n" >>"$tmp/$1.$n"; done
-  cat "$tmp/$1".[123]
-}
-
 node_state() {
   # shellcheck disable=SC2016 # expands on the node
   ./seatops.sh ssh "$1" 'sudo bash -c '\''

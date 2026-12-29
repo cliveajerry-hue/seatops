@@ -1,0 +1,28 @@
+# The CloudNativePG operator. One copy per node, because it does the failover:
+# a single copy that dies together with the main database would not come back for about 5 minutes.
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: cloudnative-pg
+  namespace: kube-system
+spec:
+  repo: https://cloudnative-pg.github.io/charts
+  chart: cloudnative-pg
+  version: 0.30.0
+  targetNamespace: cnpg-system
+  createNamespace: true
+  valuesContent: |-
+    replicaCount: 3
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: cloudnative-pg
+    resources:
+      requests:
+        cpu: 50m
+        memory: 100Mi
+      limits:
+        memory: 300Mi

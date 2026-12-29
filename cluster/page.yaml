@@ -19,6 +19,14 @@ spec:
     - name: https
       protocol: HTTPS
       port: 8443
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [web, lastseat]
       tls:
         certificateRefs:
           - name: seatops-tls
@@ -33,7 +41,11 @@ spec:
     - name: web
       sectionName: https
   rules:
-    - backendRefs:
+    - matches: # LastSeat gets every other path
+        - path:
+            type: Exact
+            value: /
+      backendRefs:
         - name: page
           port: 80
 ---

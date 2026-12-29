@@ -1,0 +1,5 @@
+# The basic setup, and the base that the hardened setup changes. seatops.sh applies it one step at a time.
+resources:
+  - data.yaml
+  - migrate.yaml
+  - app.yaml

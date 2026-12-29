@@ -1,0 +1,25 @@
+# Everything that differs between the two setups is in this file.
+resources:
+  - ../basic
+patches:
+  - target:
+      kind: Deployment
+      name: app
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3
+  - target:
+      kind: Cluster
+      name: db
+    patch: |-
+      - op: replace
+        path: /spec/instances
+        value: 3
+      - op: add
+        path: /spec/postgresql/synchronous
+        value:
+          method: any # a commit waits until 1 of the 2 standbys has it on disk
+          number: 1
+          dataDurability: required # with no standby left, commits wait instead of using one copy
+          failoverQuorum: true # only promote a copy that surely has every confirmed commit

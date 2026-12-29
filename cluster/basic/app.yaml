@@ -1,0 +1,136 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+  namespace: lastseat
+  labels:
+    step: app
+spec:
+  replicas: 1
+  strategy:
+    rollingUpdate:
+      maxSurge: 0 # a 4th pod would have no node to go to
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: lastseat
+  template:
+    metadata:
+      labels:
+        app: lastseat
+    spec:
+      automountServiceAccountToken: false
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  app: lastseat
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: ghcr.io/cliveajerry-hue/lastseat:v1.0.0@sha256:92cef3769ee77508045ad50491ac2e6cfdfe631720815aa833a63a20049e09e8
+          # The image's own command also migrates. That is the Job's work here.
+          command: [uvicorn, app.main:app, --host, 0.0.0.0, --port, "8000"]
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: db-app
+                  key: password
+            # Without command_timeout, a query on a dead connection could hang for about 15 minutes.
+            - name: DATABASE_URL
+              value: postgresql+asyncpg://lastseat:$(DB_PASSWORD)@db-rw:5432/lastseat?command_timeout=5
+            - name: REDIS_URL
+              value: redis://redis:6379/0
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: jwt
+                  key: key
+          ports:
+            - containerPort: 8000
+          # Not /health: it fails when Redis is down, which would take down every pod for a cache.
+          readinessProbe:
+            httpGet:
+              path: /openapi.json
+              port: 8000
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /openapi.json
+              port: 8000
+            periodSeconds: 10
+            timeoutSeconds: 5
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5 # Traefik needs a moment to stop sending here
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              memory: 768Mi # each login or registration uses 64 MB, up to 6 at the same time
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: app
+  namespace: lastseat
+  labels:
+    step: app
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: lastseat
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+  namespace: lastseat
+  labels:
+    step: app
+  annotations:
+    # By default Traefik sends to pod addresses itself and ignores trafficDistribution.
+    traefik.io/service.nativelb: "true"
+spec:
+  trafficDistribution: PreferSameNode
+  selector:
+    app: lastseat
+  ports:
+    - port: 80
+      targetPort: 8000
+---
+# Every path except /, which stays with the phase 1 test page.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: app
+  namespace: lastseat
+  labels:
+    step: app
+spec:
+  parentRefs:
+    - name: web
+      namespace: web
+      sectionName: https
+  rules:
+    - backendRefs:
+        - name: app
+          port: 80

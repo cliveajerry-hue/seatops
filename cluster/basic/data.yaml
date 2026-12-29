@@ -1,0 +1,93 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lastseat
+  labels:
+    step: data
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: db
+  namespace: lastseat
+  labels:
+    step: data
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.12-202612280809-minimal-trixie@sha256:9f6f30c5471cb84b79178a22c199ab0849dab41f2a167d7b454678b376a5cc8e
+  bootstrap:
+    initdb: # the operator makes the password and saves it in the Secret db-app
+      database: lastseat
+      owner: lastseat
+  storage:
+    storageClass: local-path # the node's own disk, so a copy cannot move to another node
+    size: 5Gi
+  affinity:
+    podAntiAffinityType: required
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      memory: 1Gi
+  postgresql:
+    parameters:
+      shared_buffers: 256MB
+---
+# Only a cache for the seat list. LastSeat works without it, so one copy with no saved data is enough.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: lastseat
+  labels:
+    step: data
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10999
+        runAsGroup: 10999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: redis
+          image: docker.io/library/redis:7.4.12@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669
+          args: [redis-server, --save, "", --appendonly, "no"]
+          readinessProbe:
+            tcpSocket:
+              port: 6379
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: lastseat
+  labels:
+    step: data
+spec:
+  selector:
+    app: redis
+  ports:
+    - port: 6379

@@ -16,6 +16,7 @@ usage() {
   cat <<'USAGE'
 ./seatops.sh plan        show what up would change
 ./seatops.sh up          create the cluster and the page, or point the firewall at your current IP
+./seatops.sh setup NAME  wipe LastSeat and its data, then start it as basic or hardened
 ./seatops.sh down        destroy everything except the state storage
 ./seatops.sh status      list what is running and its cost per hour
 ./seatops.sh ssh N [cmd] open a shell on node 1, 2 or 3, or run a command there
@@ -141,12 +142,19 @@ cluster_up() {
   local crds=(crd/gateways.gateway.networking.k8s.io crd/httproutes.gateway.networking.k8s.io)
   kc wait --for=create "${crds[@]}" --timeout=300s
   kc wait --for=condition=Established "${crds[@]}" --timeout=60s
-  kc apply -f cluster/cert-manager.yaml -f cluster/page.yaml
+  kc apply -f cluster/cert-manager.yaml -f cluster/page.yaml -f cluster/cnpg.yaml
   kc -n kube-system wait --for=create daemonset/traefik --timeout=300s
   kc -n kube-system rollout status daemonset/traefik --timeout=300s
   kc -n web rollout status daemonset/page --timeout=300s
   kc -n cert-manager wait --for=create deployment/cert-manager deployment/cert-manager-webhook --timeout=300s
   kc -n cert-manager wait --for=condition=Available deployment --all --timeout=300s
+  kc -n cnpg-system wait --for=create deployment/cloudnative-pg --timeout=300s
+  kc -n cnpg-system rollout status deployment/cloudnative-pg --timeout=300s
+
+  # k3s runs one DNS copy. Its manifest sets neither of these, so k3s leaves them alone when it restarts.
+  kc -n kube-system scale deployment/coredns --replicas=3
+  kc -n kube-system patch service kube-dns -p '{"spec":{"trafficDistribution":"PreferSameNode"}}'
+  kc -n kube-system rollout status deployment/coredns --timeout=120s
 
   if ! kc -n web get secret seatops-tls >/dev/null 2>&1; then
     if [ -f "$SAVED_CERT" ]; then
@@ -163,6 +171,25 @@ cluster_up() {
 
   curl -fsS -m 10 --retry 20 --retry-delay 3 --retry-all-errors "https://$HOST/" >/dev/null
   echo "https://$HOST/ is up"
+}
+
+setup() { # basic or hardened. Always starts from an empty database.
+  local dir=cluster/$1
+  kc delete namespace lastseat --ignore-not-found --timeout=180s
+  kc apply -k "$dir" -l step=data
+  # Made here and sent over stdin, so the key is in no file, log or command line.
+  printf '{"apiVersion":"v1","kind":"Secret","metadata":{"name":"jwt","namespace":"lastseat"},"stringData":{"key":"%s"}}' \
+    "$(openssl rand -hex 32)" | kc create -f -
+  kc -n lastseat wait --for=condition=Ready cluster/db --timeout=420s
+  kc -n lastseat rollout status deployment/redis --timeout=120s
+  kc apply -k "$dir" -l step=migrate
+  kc -n lastseat wait --for=condition=Complete job/migrate --timeout=240s ||
+    { kc -n lastseat logs job/migrate --tail=30 >&2; return 1; }
+  kc apply -k "$dir" -l step=app
+  kc -n lastseat rollout status deployment/app --timeout=180s
+  curl -fsS -m 10 --retry 20 --retry-delay 3 --retry-all-errors "https://$HOST/health"
+  kc label namespace lastseat "setup=$1"
+  echo "LastSeat runs as $1 on https://$HOST/docs"
 }
 
 status() {
@@ -195,6 +222,11 @@ case $cmd in
     tf destroy "$@"
     rm -f "$KNOWN_HOSTS" "$KUBE" # the next cluster has new keys
     status
+    ;;
+  setup)
+    [[ ${1:-} =~ ^(basic|hardened)$ ]] || { usage; exit 1; }
+    HOST=$(tf output -raw hostname)
+    setup "$1"
     ;;
   status) status ;;
   ssh)
