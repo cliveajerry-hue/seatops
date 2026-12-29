@@ -18,8 +18,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Azure must trust exactly this subject. It has numbers in it, so a new repo with this name gets nothing.
-      - run: echo "repo:${{ github.repository_owner }}@${{ github.repository_owner_id }}/${{ github.event.repository.name }}@${{ github.repository_id }}:ref:${{ github.ref }}"
       # These three ids are names, not secrets.
       - uses: Azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
@@ -27,6 +25,7 @@ jobs:
           tenant-id: 723a5a87-f39a-4a22-9247-3fc240c01396
           subscription-id: c6d2417f-8c08-4c59-a39c-35c6efbf0cd5
       - name: List what is running, and stop if seatops-rg exists
+        shell: bash # with this set, a failed list also stops the job
         run: |
           az resource list --query "[].[type,name,resourceGroup]" -o tsv | awk -f cost.awk
           test "$(az group exists -n seatops-rg)" = false

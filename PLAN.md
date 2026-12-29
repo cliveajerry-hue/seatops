@@ -62,20 +62,17 @@ The same in both: the LastSeat image, PostgreSQL 17.12 through CloudNativePG 1.3
 
 ### Memory per node
 
-A node has 7.7 GB usable, and an idle Ubuntu node uses about 0.5 GB (`results/phase0-nodes.txt`). The k3s number comes from the [k3s resource profiling page](https://docs.k3s.io/reference/resource-profiling). The others are estimates until phase 3 measures them.
+A node has 7.7 GB usable. Memory in use on each node in MB, just after the booking check (`results/phase2-basic-1.txt`, `results/phase2-hardened.txt`, `results/phase2-basic-2.txt`):
 
-| Part | GB |
-|---|---|
-| Ubuntu | 0.5 |
-| k3s server with etcd | 1.6 |
-| Traefik, DNS, node metrics | 0.2 |
-| PostgreSQL copy | 0.5 |
-| LastSeat and Redis | 0.3 |
-| Heaviest extra on one node (Prometheus) | 0.6 |
-| Busiest node | 3.7 |
-| Spare on the busiest node | 4.0 |
+| Setup | Node 1 | Node 2 | Node 3 |
+|---|---|---|---|
+| Basic, first run | 1613 | 1362 | 1434 |
+| Hardened | 1676 | 1495 | 1438 |
+| Basic, second run | 1635 | 1413 | 1355 |
 
-With one node dead, the other two need about 7.5 GB of their 15.4 GB.
+This is with almost no load. Under load, PostgreSQL may grow to its limit of 1 GB, LastSeat to 768 MB and Redis to 128 MB. Each login or registration uses 64 MB for a moment. If the busiest node reached all three limits it would use about 3.4 GB, and about 4.0 GB with an estimated 0.6 GB for Prometheus.
+
+With one node dead, the PostgreSQL and LastSeat pods of that node do not pile onto the others, because no node may run two of a kind. In hardened they wait for the node to come back. Memory with a node down is not measured yet.
 
 The basic and hardened setups still run one at a time, so they do not compete for CPU. These VMs slow to 40% CPU when their credits run out ([Basv2 sizes](https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/basv2-series)), so every run records the credits left.
 
@@ -124,17 +121,30 @@ Each node was powered off once, with one request per second from the laptop. Thi
 
 ### Phase 2: LastSeat, basic and hardened
 
-- Must fix: k3s runs one copy of CoreDNS (`results/phase1-cluster.txt`). LastSeat finds PostgreSQL and Redis by name, so names could stop working when the node with that copy dies. Run a copy on every node. The phase 1 page did not need cluster DNS, so its node test does not show this problem
-- Basic: one app pod and one PostgreSQL copy
-- Hardened: several app pods spread over nodes, and PostgreSQL with CloudNativePG, 3 copies and synchronous commits
-- GitHub Actions signs in to Azure with OIDC through a managed identity, with no stored keys
-- Done when both setups take bookings and can be swapped with one command
+- [x] DNS runs on every node. The setting survived a k3s restart on all 3 nodes (`results/phase2-dns.txt`)
+- [x] Both setups take bookings on the live HTTPS address, and one command switches between them. Basic, hardened and basic again passed the same check, each from clean test data (`results/phase2-basic-1.txt`, `results/phase2-hardened.txt`, `results/phase2-basic-2.txt`)
+- [x] A second user could not hold, book or cancel a seat that someone else had
+- [x] `command_timeout=5` works. With the seat locked by psql, a confirm failed after 5.45, 5.41 and 5.39 seconds in the three runs, and the next request worked. This tests a slow query, not a dead connection
+- [x] In hardened, the main database pod was deleted once while the laptop booked seats
+- [x] GitHub Actions signs in to Azure with OIDC and runs the nightly check
+
+The pod delete is a DEV check with one run, not a final result (`results/phase2-failover.txt`, every answer in `results/phase2-failover.tsv`). A deleted pod shuts down cleanly, so this is easier than a dead node.
+
+| Measured | Result |
+|---|---|
+| First failed request after the delete | 1.0 s |
+| Bookings back after the delete | 4.8 s |
+| Confirmed bookings, and how many were missing | 36, none missing |
+| Unknown bookings, and how many were saved | 2, none saved |
+| Seats booked twice | 0 |
 
 ### Phase 3: monitoring and failure tests
 
 - Prometheus and Grafana with memory limits
 - Kill an app pod, a node and the main database while k6 sends bookings, for both setups
-- A check that compares what k6 was told with what is in the database, to find lost and double bookings
+- A check that compares what k6 was told with what is in the database, to find lost and double bookings. A booking with no clear answer counts as unknown and is looked up, never as lost
+- Note which node runs the basic app pod, its database and Redis before each test, because it decides what a dead node does
+- Measure how long a request hangs on a dead connection, and memory with one node down
 - Done when every test runs from a script and writes a result file
 
 ### Phase 4: frozen final session
