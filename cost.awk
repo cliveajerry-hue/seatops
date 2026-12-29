@@ -13,6 +13,7 @@ BEGIN {
   price["microsoft.network/networkwatchers"]       = 0
   price["microsoft.network/virtualnetworks"]       = 0
   price["microsoft.storage/storageaccounts"]       = 0
+  price["microsoft.managedidentity/userassignedidentities"] = 0
 }
 {
   type = tolower($1)
