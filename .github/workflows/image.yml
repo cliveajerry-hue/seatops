@@ -1,0 +1,52 @@
+name: image
+
+# Builds the LastSeat image once. The cluster files pin it by digest, so a rebuild changes nothing there.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/image.yml]
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  SOURCE: https://github.com/cliveajerry-hue/lastseat
+  TAG: v1.0.0
+  COMMIT: 5cb4bc06bb925d6de9519a80657d70eac2dd323e
+  IMAGE: ghcr.io/cliveajerry-hue/lastseat:v1.0.0
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Get LastSeat and check that the tag is still the same commit
+        run: |
+          git clone -q --depth 1 --branch "$TAG" "$SOURCE" lastseat
+          test "$(git -C lastseat rev-parse HEAD)" = "$COMMIT"
+      # The label links the package page to the public repo. Provenance would name this private one.
+      - name: Build
+        run: |
+          docker build --provenance=false --target runtime -t "$IMAGE" \
+            --label "org.opencontainers.image.source=$SOURCE" \
+            --label "org.opencontainers.image.revision=$COMMIT" \
+            --label "org.opencontainers.image.version=$TAG" \
+            --label "org.opencontainers.image.licenses=MIT" lastseat
+          docker image inspect "$IMAGE" --format '{{json .Config}}'
+          docker history --no-trunc "$IMAGE"
+      - name: Stop if the image holds a secret
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: v0.77.0
+          scan-type: image
+          image-ref: ${{ env.IMAGE }}
+          scanners: secret
+          exit-code: "1"
+      - name: Push
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$TOKEN"
+          docker push "$IMAGE"
+          docker logout ghcr.io
