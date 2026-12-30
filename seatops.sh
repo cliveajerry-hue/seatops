@@ -143,6 +143,7 @@ cluster_up() {
   kc wait --for=create "${crds[@]}" --timeout=300s
   kc wait --for=condition=Established "${crds[@]}" --timeout=60s
   kc apply -f cluster/cert-manager.yaml -f cluster/page.yaml -f cluster/cnpg.yaml
+  kc apply -k cluster/monitoring
   kc -n kube-system wait --for=create daemonset/traefik --timeout=300s
   kc -n kube-system rollout status daemonset/traefik --timeout=300s
   kc -n web rollout status daemonset/page --timeout=300s
@@ -150,6 +151,9 @@ cluster_up() {
   kc -n cert-manager wait --for=condition=Available deployment --all --timeout=300s
   kc -n cnpg-system wait --for=create deployment/cloudnative-pg --timeout=300s
   kc -n cnpg-system rollout status deployment/cloudnative-pg --timeout=300s
+
+  kc -n monitoring rollout status deployment/prometheus --timeout=300s
+  kc -n monitoring rollout status deployment/grafana --timeout=300s
 
   # k3s runs one DNS copy. Its manifest sets neither of these, so k3s leaves them alone when it restarts.
   kc -n kube-system scale deployment/coredns --replicas=3
@@ -233,7 +237,7 @@ case $cmd in
     [[ ${1:-} =~ ^[123]$ ]] || { usage; exit 1; }
     node=$1
     shift
-    HOST=$(tf output -raw hostname)
+    HOST=${HOST:-$(tf output -raw hostname)} # results.sh sets it, which saves 3 seconds per call
     node_ssh "$node" "$@"
     ;;
   *) usage; exit 1 ;;

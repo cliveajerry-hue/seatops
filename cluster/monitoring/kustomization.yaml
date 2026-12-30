@@ -1,0 +1,9 @@
+# Prometheus and Grafana. seatops.sh up applies it. A changed file below makes a new ConfigMap and restarts the pod.
+namespace: monitoring
+resources:
+  - monitoring.yaml
+configMapGenerator:
+  - name: prometheus
+    files: [prometheus.yml, alerts.yml]
+  - name: grafana
+    files: [datasource.yml, dashboards.yml, dashboard.json]
