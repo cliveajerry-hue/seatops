@@ -28,6 +28,8 @@ jobs:
       - run: shellcheck *.sh cluster/*.sh
       - run: ./cost_test.sh
       - run: ./recovery_test.sh
+      - run: ./bookings_test.sh
+      - run: ./load_test.sh
 
   security-scan:
     runs-on: ubuntu-24.04
