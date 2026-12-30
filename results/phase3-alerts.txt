@@ -1,0 +1,20 @@
+Phase 3 alerts. DEV check, not a final result.
+Commit: a09eb54
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2026-12-30T09:27:24Z
+Times in UTC, 5 s steps. Nobody is notified: the alerts only show on the dashboard and in Prometheus.
+
+06:57:45 to 06:58:05  BookingsFailing 
+07:08:30 to 07:16:45  NodeDown seatops-2
+07:08:55 to 07:14:30  BookingsFailing 
+07:26:35 to 07:35:45  BookingsFailing 
+07:26:40 to 07:35:05  NodeDown seatops-1
+07:47:45 to 07:56:55  BookingsFailing 
+07:47:50 to 07:56:15  NodeDown seatops-1
+08:26:35 to 08:26:50  BookingsFailing 
+08:36:55 to 08:37:50  BookingsFailing 
+08:36:55 to 08:45:15  NodeDown seatops-2
+08:54:20 to 08:56:00  BookingsFailing 
+08:54:20 to 09:02:40  NodeDown seatops-1
+09:13:05 to 09:14:05  BookingsFailing 
+09:13:05 to 09:21:20  NodeDown seatops-2

@@ -1,0 +1,16 @@
+Phase 3: why the main database process ended in hardened. DEV check, not a final result.
+Commit: a09eb54
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2026-12-30T09:27:18Z
+db-1 on seatops-1 restarted. What it logged before that:
+  09:10:02 database system is ready to accept connections
+  09:12:43 terminating walsender process due to replication timeout
+  09:12:47 readiness probe using cached cluster definition due to API server connectivity issue
+  09:12:49 Primary should step down, requesting a fast step-down shutdown
+  09:12:49 received fast shutdown request
+  09:12:49 Unable to collect metrics failed to connect to `user=cnpg_metrics_exporter database=postgres`: /controller/run/.s.PGSQL.5432 (/controller/run): server error: FATAL: the database system is shutting dow
+  09:12:49 the database system is shutting down
+  09:12:49 Failed to renew lease context deadline exceeded
+  09:12:49 the database system is shutting down
+  09:12:49 database system is shut down
+  09:12:49 Primary lease object unverifiable, will retry take-over Get "https://ADDRESS:443/apis/coordination.k8s.io/v1/namespaces/lastseat/leases/db": context canceled

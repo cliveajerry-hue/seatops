@@ -1,0 +1,109 @@
+Phase 3 failure test: app-node in hardened, run 2. DEV check, not a final result.
+Commit: 6f4f2bd
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2026-12-30T09:08:01Z
+Failures and recovery time: users A and B only. Lost, double and unknown bookings: all three users
+
+== checks before the load
+nodes: 3 Ready and voting in etcd, Traefik and page on all 3
+etcd healthy on: 3 nodes
+setup: hardened
+DNS copies ready: 3
+database operators ready: 3
+database copies ready: 3
+standbys with everything the main copy has: 2
+main database on: seatops-1
+app on: seatops-1 seatops-2 seatops-3
+Redis on: seatops-3
+Prometheus and Grafana on: seatops-3 seatops-3
+test data: 0 users, 0 bookings, free seats 1 to 2000, 2000
+Kubernetes controller leader: seatops-1
+database operator leader: seatops-1
+app image already on: 3 nodes
+etcd leader, not controlled: seatops-3
+CPU credits left: seatops-1 144.74, seatops-2 158.37, seatops-3 169.01
+
+== load
+2 new seats per second for 690 s, users A and B at the same moment, user C 120 s later. New connection each, 45 s timeout
+09:11:35Z first booking
+09:12:01Z memory in MB under load
+seatops-1: used 1516, available 6365, total 7882
+seatops-2: used 1396, available 6485, total 7882
+seatops-3: used 1957, available 5924, total 7882
+09:12:36Z power off of seatops-2 asked for
+WARNING: About to power off the specified VM...
+It will continue to be billed. To deallocate a VM, run: az vm deallocate.
+09:12:45Z Azure says it is off
+09:19:45Z memory in MB with seatops-2 off
+seatops-1: used 1616, available 6265, total 7882
+seatops-3: used 2016, available 5866, total 7882
+seatops-2 is Ready: Unknown
+09:20:45Z power on asked for
+09:20:59Z Azure says it is on
+09:25:07Z load ended
+
+== after the load
+database copies ready: 3
+no open transaction from the app for 65 s
+k6's clock against the laptop's: 26 ms before, 44 ms after
+CPU credits left: seatops-1 152.02, seatops-2 162.89, seatops-3 177.26
+another website, asked once a second: 0 failed of 816, 0 in a row
+
+== what the cluster did
+09:11:34Z main database: db-1, 3 ready, Cluster in healthy state
+09:11:34Z app ready on: seatops-1 seatops-2 seatops-3
+09:11:34Z nodes not ready: none
+09:11:34Z alerts firing: none
+09:11:34Z container restarts: none
+09:12:45Z nodes not ready: unknown, the Kubernetes API did not answer
+09:12:45Z container restarts: unknown, the Kubernetes API did not answer
+09:12:52Z nodes not ready: none
+09:12:52Z container restarts: none
+09:13:04Z alerts firing: BookingsFailing NodeDown
+09:13:18Z main database: db-1, 2 ready, Cluster in healthy state
+09:13:22Z app ready on: seatops-1 seatops-3
+09:13:22Z nodes not ready: seatops-2
+09:13:22Z container restarts: db-1=1
+09:13:29Z main database: db-1, 1 ready, Cluster in healthy state
+09:13:37Z main database: db-1, 2 ready, Cluster in healthy state
+09:14:10Z alerts firing: NodeDown
+09:18:24Z main database: db-1, 2 ready, Waiting for the instances to become active
+09:21:16Z alerts firing: unknown, the Kubernetes API did not answer
+09:21:19Z alerts firing: NodeDown
+09:21:19Z nodes not ready: none
+09:21:23Z alerts firing: none
+09:21:32Z app ready on: seatops-1 seatops-2 seatops-3
+09:21:40Z main database: db-1, 3 ready, Cluster in healthy state
+db-1 restarted. Its last messages about the lease, isolation or a shutdown:
+  09:12:49 record
+  09:12:49 pg_control version number:            1700\nCatalog version number:               202406281\nDatabase system identifier:           7725021799642492948\nDatabase cluster state:               shut down\npg_control last modified:             Wed Dec 30 09:12:49 2026\nLatest checkpoint locati
+  09:12:49 waiting for server to shut down.... done
+  09:12:49 Shutdown signal received, waiting for all workers to finish
+  09:12:49 Shutdown signal received, waiting for all workers to finish
+  09:12:49 Shutdown signal received, waiting for all workers to finish
+  09:12:49 Shutdown signal received, waiting for all workers to finish
+  09:12:49 Shutdown signal received, waiting for all workers to finish
+  09:12:49 Shutdown signal received, waiting for all workers to finish
+  09:12:49 Shutdown signal received, waiting for all workers to finish
+  09:12:49 Primary lease object unverifiable, will retry take-over
+  09:12:49 Wait completed, proceeding to shutdown the manager
+
+== result
+requests by A and B: 2760
+failed requests: 163
+confirmed: 1304, refused: 1293
+seats not sold right the first time: 87 of 1380
+first failure after the command: 4.9 s
+recovery time: 57.0 s
+failed requests after the node was switched on: 0
+user C, 120 s later: 1380 requests, 76 confirmed, 1304 refused, 0 failed
+bookings in the database: 1380
+lost bookings: 0
+double bookings: 0
+unknown bookings: 163, of which saved: 0
+refused although nobody has the seat: 0
+all three users, failed with status 500: 151, took 0.3 to 12.0 s
+all three users, failed with status 502: 12, took 0.4 to 0.4 s
+latest start against the clock: 3 ms
+
+RESULT: valid
