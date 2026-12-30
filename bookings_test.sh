@@ -58,8 +58,8 @@ expect "double bookings: 1"
 expect "unknown bookings: 2, of which saved: 1"
 expect "refused although nobody has the seat: 1"
 expect "failed requests: 2"
-expect "failed with no answer, k6 error 0: 1, took 45.0 to 45.0 s"
-expect "failed with status 500: 1, took 5.4 to 5.4 s"
+expect "all three users, failed with no answer, k6 error 0: 1, took 45.0 to 45.0 s"
+expect "all three users, failed with status 500: 1, took 5.4 to 5.4 s"
 
 # Two active bookings of one seat in the database.
 good

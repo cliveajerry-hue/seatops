@@ -149,7 +149,7 @@ checks() {
 # Prints every change in the cluster until the stop file exists. Only a story next to the results, never a source for them.
 not_true() { sed -n 's/=[^T].*//p' | paste -sd ' '; }
 is_true() { sed -n 's/=True//p' | sort | paste -sd ' '; }
-alert_names() { grep -o '"alertname":"[^"]*"' | cut -d'"' -f4 | sort -u | paste -sd ' '; }
+alert_names() { { grep -o '"alertname":"[^"]*"' || true; } | cut -d'"' -f4 | sort -u | paste -sd ' '; }
 tell() { # NAME FILTER [kubectl arguments]
   local out
   if out=$(kc --request-timeout=5s "${@:3}" 2>/dev/null); then out=$("$2" <<<"$out"); else out="unknown, the Kubernetes API did not answer"; fi

@@ -111,7 +111,7 @@ END {
   print "unknown bookings: " unknown + 0 ", of which saved: " unknown_saved + 0
   print "refused although nobody has the seat: " nobody + 0
   fflush() # or the sorted lines could come first
-  for (kind in count) printf "failed with %s: %d, took %.1f to %.1f s\n", kind, count[kind], shortest[kind], longest[kind] | "sort"
+  for (kind in count) printf "all three users, failed with %s: %d, took %.1f to %.1f s\n", kind, count[kind], shortest[kind], longest[kind] | "sort"
   close("sort")
   printf "latest start against the clock: %d ms\n", latest - earliest
   exit is_bad
