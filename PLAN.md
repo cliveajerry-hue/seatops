@@ -38,7 +38,7 @@ The same in both: where the first app pod, the main database and Redis prefer to
 - **Commits in hardened** use `method: any`, `number: 1`, `dataDurability: required` and `failoverQuorum: true` ([replication](https://github.com/cloudnative-pg/cloudnative-pg/blob/v1.31.0/docs/src/replication.md), [failover quorum](https://github.com/cloudnative-pg/cloudnative-pg/blob/v1.31.0/docs/src/failover.md)). With one node down there is still one standby, so commits can go on. In the Phase 3 tests bookings still stopped for about a minute or more first. With two down, bookings stop instead of being confirmed on a single copy.
 - **The operator does the failover**, so it runs 3 copies, one per node. By default it runs one. If that one died together with the main database, nothing would fail over until Kubernetes started it again on another node, after about 5 minutes.
 - **DNS** runs on every node, and each node asks its own copy first.
-- **Dead connections.** LastSeat has no time limit on a query, so one on a dead connection could hang for about 15 minutes, the Linux default. Both setups add `?command_timeout=5` to `DATABASE_URL`, which the driver accepts. If all 10 connections of a pod are stuck, a request can also wait up to 30 seconds for a free one. LastSeat has no setting for that. In Phase 3 no request hung for 15 minutes. The longest waits are under Phase 3.
+- **Dead connections.** LastSeat has no time limit on a query, so one on a dead connection could hang for about 15 minutes, the Linux default. Both setups add `?command_timeout=5` to `DATABASE_URL`, which the driver accepts. If all 10 connections of a pod are stuck, a request can also wait up to 30 seconds for a free one. LastSeat has no setting for that. In Phase 3 the longest wait was 45.0 s, which is when k6 gives up, so a longer one could not be seen. The waits are under Phase 3.
 - **Health checks** ask for `/openapi.json`. LastSeat's `/health` fails when Redis is down, so it would take every app pod out because of a cache.
 - **Migrations and test data** are made by one Job before the app starts. The app pods do not migrate.
 - **Secrets.** The operator makes the database password in the cluster. `seatops.sh` makes the JWT key and sends it to the cluster over stdin. Both are new at every switch. Neither is in git, in a log, in a local file or in the Terraform state.
@@ -85,7 +85,7 @@ Phase 3 measured memory with `free` while k6 sent bookings. "Under load" is the 
 | Hardened | Node 2 off | 1616 | off | 2016 |
 | Hardened | Node 1 off | off | 1616 | 1975 |
 
-Node 3 also runs Prometheus and Grafana, limited to 512 MB and 384 MB. The most in use was 2016 MB of 7882 MB. The load is small, 4 to 6 requests per second, so this says nothing about a busy site.
+Node 3 also runs Prometheus and Grafana, limited to 512 MB and 384 MB. The highest reading was 2016 MB of 7882 MB. These are single readings, not peaks. The load is small, 4 to 6 requests per second, so this says nothing about a busy site.
 
 The basic and hardened setups still run one at a time, so they do not compete for CPU. These VMs slow to 40% CPU when their credits run out ([Basv2 sizes](https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/general-purpose/basv2-series)), so every run records the credits left.
 
@@ -176,29 +176,39 @@ Lost bookings: 0 in every run. Double bookings: 0 in every run. Unknown bookings
 - A request failed if the answer was not 201 or 409, or took more than 10 s. Failed requests and recovery count A and B only.
 - Recovery runs from the first failed seat to the start of the first 60 seats in a row that were sold right.
 - The first two failures kill a process with SIGKILL, and it restarts on the same node. No pod is deleted or lost.
-- The node tests power a node off without a shutdown for 8 minutes. Node 2 has the basic app pod. In hardened it also has one of 3 app pods and a standby. Node 1 has the main database, the Kubernetes controller leader and the database operator leader.
+- The node tests power a node off without a shutdown for 8 minutes. Node 2 has the basic app pod. In hardened it has one of 3 app pods and a standby. Node 1 has the main database, the Kubernetes controller leader and the database operator leader, and in hardened also an app pod.
+- The etcd leader was recorded but not controlled. In the test with the database node off, it was on the dead node in basic and on a live node in hardened. That may have helped hardened.
 
 **What the tests showed**
 
-- **Hardened still stops when a node with only a standby dies.** Node 2 went off, node 1 kept running, and bookings failed for 57.0 s. The main database on node 1 could not reach the Kubernetes API to renew its lease, so it shut itself down and started again (`results/phase3-why-db-1-restarted.txt`). The bad run of the same test also shows 57.5 s (`results/phase3-hardened-app-node-1.txt`). Which API server the database was connected to was not recorded, so this may not happen every time.
-- **A failover after a dead node is slow.** The node was powered off at 08:53:50 UTC, the operator started the failover by 08:55:06 and the new main database was seen at 08:55:23 (`results/phase3-hardened-db-node-1.txt`). In Phase 2, deleting the pod cleanly took 4.8 s.
-- **Killing the database process causes no failover.** It restarts in place in both setups. 8.5 s against 3.5 s is one run each of the same thing, so it does not show that hardened is faster.
-- **In basic, recovery after losing the database node only depends on when the node comes back.** After losing the app node it took 349.5 s, close to the 5 minutes that Kubernetes waits before it moves a pod.
+- **Hardened still fails when the node without the main database dies.** Node 2 went off, node 1 kept running, and in the 57.0 s of the outage 87 of 114 seats were not sold right. The logs of that run (`results/phase3-logs-hardened-app-node-2.txt`) show:
+  - From 09:12:49 to 09:13:21 UTC the main database on node 1 was down. It could not reach the Kubernetes API to renew its lease, so it shut itself down, and its container started again 32 s later.
+  - At 09:13:20 the operator looked at a failover and refused it, because it could not be sure that the standby it reached had every confirmed booking.
+  - Some requests already failed in the 8 s before the shutdown, and bookings failed again for about 8 s after the restart, while LastSeat ran into timeouts. The cause of these two parts is not known.
+  - The bad run of this test also failed for 57.5 s. With one valid run it is not known how often this happens.
+- **A failover after a dead node is slow.** The node was powered off at 08:53:50 UTC, the operator was failing over by 08:55:06 and the new main database was seen at 08:55:23 (`results/phase3-hardened-db-node-1.txt`). Deleting the pod cleanly in Phase 2 took 4.8 s, but that was measured in another way and with less load.
+- **Killing the database process caused no failover in this run.** It restarted in place in both setups. 8.5 s against 3.5 s is one run each of the same thing, so it does not show that hardened is faster.
+- **In basic, losing the database node stops bookings until the node is back.** They came back about a minute after it was switched on. The 8 minutes off were our choice, so 2165 failed requests is too. A longer time off would give more.
+- **In basic, losing the app node took 349.5 s.** Kubernetes marked the node as not ready after about a minute, and the new pod was ready 304 s after that (`results/phase3-basic-app-node-1.txt`).
 - **Recovery time hides slow answers.** After the app process was killed in basic, 21 right answers took more than 2 s, the longest 7.3 s. In hardened there were none.
-- **A node that comes back can fail a request.** One request failed on its certificate just after node 2 was switched on again (`results/phase3-basic-app-node-1.txt`).
+- **A node that comes back can fail a request.** One request got no answer, with k6 error 1311, just after node 2 was switched on again (`results/phase3-basic-app-node-1.txt`).
 
-**Requests at the start of a node failure.** These are the requests of A and B from the first 5 s of the outage, when connections to the dead node were still in use. k6 gives up after 45 s.
+**How long a request hangs when a node dies.** Longest wait of a failed request of A and B in the whole test, and the waits of all their requests from the first 5 s of the outage. The long ones probably used a connection to the dead node.
 
-| Node off | Basic | Hardened |
-|---|---|---|
-| Node with the basic app pod | 30.4 to 45.0 s | 0.4 to 12.0 s |
-| Node with the main database | 5.4 to 16.9 s | 7.4 to 14.4 s |
+| Node off | Basic: longest | Basic: first 5 s | Hardened: longest | Hardened: first 5 s |
+|---|---|---|---|---|
+| Node with the basic app pod | 45.0 s | 30.4 to 45.0 s | 12.0 s | 0.4 to 12.0 s |
+| Node with the main database | 33.1 s | 0.4 to 16.9 s | 14.4 s | 7.4 to 14.4 s |
 
 **Bad runs, kept**
+
+The rule was set before the first run: a run is bad if a check fails, or if the laptop cannot reach another website more than once in a row.
 
 - `results/phase3-basic-none-1.txt`: the check for the downloaded app image used an option that does not exist on the node. No load was sent.
 - `results/phase3-basic-db-node-1.txt`: the check that the laptop is online failed for 31 s in a row. The run shows 2139 failed requests and no recovery in 8.0 minutes.
 - `results/phase3-hardened-app-node-1.txt`: the same check failed for 58 s in a row. The run shows 191 failed requests and 57.5 s.
+
+In the last two, k6's own requests were answered normally at that time, so the laptop was online and the numbers were probably not affected. Why the check failed is not known. The result files say "the laptop's internet dropped", which goes too far. The repeats favour hardened a little: basic went from 2139 to 2165 failed requests and hardened from 191 to 163. No conclusion changes.
 
 The dashboard during four node tests: `results/phase3-basic-app-node-1.png`, `results/phase3-basic-db-node-2.png`, `results/phase3-hardened-app-node-2.png` and `results/phase3-hardened-db-node-1.png`. No number above comes from it.
 

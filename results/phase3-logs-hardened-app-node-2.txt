@@ -1,0 +1,127 @@
+Phase 3 logs from 2026-12-30T09:12:36 to 2026-12-30T09:13:45 UTC. DEV check, not a final result.
+Commit: a964eaf
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2026-12-30T09:37:58Z
+== database and operator
+09:12:43.324 db-1 terminating walsender process due to replication timeout
+09:12:47.091 db-1 readiness probe using cached cluster definition due to API server connectivity issue
+09:12:49.352 db-1 Primary should step down, requesting a fast step-down shutdown
+09:12:49.355 db-1 received fast shutdown request
+09:12:49.359 db-1 aborting any active transactions
+09:12:49.359 db-1 terminating connection due to administrator command
+09:12:49.457 db-1 Unable to collect metrics failed to connect to `user=cnpg_metrics_exporter database=postgres`: /controller/run/.s.PGSQL.5432 (/controller/run): server error: FATAL: the database system is shutting dow
+09:12:49.457 db-1 background worker "logical replication launcher" (PID 31) exited with exit code 1
+09:12:49.458 db-1 the database system is shutting down
+09:12:49.459 db-1 shutting down
+09:12:49.512 db-1 the database system is shutting down
+09:12:49.548 db-1 Error retrieving lease lock context deadline exceeded
+09:12:49.548 db-1 Failed to renew lease context deadline exceeded
+09:12:49.568 db-1 checkpoint starting: shutdown immediate
+09:12:49.704 db-1 the database system is shutting down
+09:12:49.807 db-1 checkpoint complete: wrote 210 buffers (0.6%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.024 s, sync=0.039 s, total=0.251 s; sync files=98, longest=0.007 s, average=0.001 s; distance=32768 k
+09:12:49.908 db-3 replication terminated by primary server
+09:12:49.909 db-3 could not send end-of-streaming message to primary: SSL connection has been closed unexpectedly
+09:12:49.920 db-1 database system is shut down
+09:12:49.925 db-1 postmaster exited
+09:12:49.940 db-3 Refusing to restore future timeline history file
+09:12:49.958 db-1 Primary lease object unverifiable, will retry take-over Get "https://ADDRESS:443/apis/coordination.k8s.io/v1/namespaces/lastseat/leases/db": context canceled
+09:12:50.073 db-3 invalid record length at 0/70000A0: expected at least 24, got 0
+09:12:50.077 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection refused
+09:12:50.109 db-3 Refusing to restore future timeline history file
+09:12:50.210 db-3 waiting for WAL to become available at 0/70000B8
+09:12:55.180 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection refused
+09:12:55.212 db-3 Refusing to restore future timeline history file
+09:12:55.314 db-3 waiting for WAL to become available at 0/70000B8
+09:13:00.184 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection refused
+09:13:00.212 db-3 Refusing to restore future timeline history file
+09:13:00.314 db-3 waiting for WAL to become available at 0/70000B8
+09:13:00.780 db-3 synchronizing replication slots getting replication slot status from primary: failed to connect to `user=streaming_replica database=postgres`: ADDRESS:5432 (db-rw): dial error: dial tcp ADDRESS:5432: 
+09:13:05.189 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection refused
+09:13:05.220 db-3 Refusing to restore future timeline history file
+09:13:05.322 db-3 waiting for WAL to become available at 0/70000B8
+09:13:10.196 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection refused
+09:13:10.225 db-3 Refusing to restore future timeline history file
+09:13:10.330 db-3 waiting for WAL to become available at 0/70000B8
+09:13:15.197 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection refused
+09:13:15.246 db-3 Refusing to restore future timeline history file
+09:13:15.347 db-3 waiting for WAL to become available at 0/70000B8
+09:13:16.753 db-3 synchronizing replication slots getting replication slot status from primary: failed to connect to `user=streaming_replica database=postgres`: ADDRESS:5432 (db-rw): dial error: dial tcp ADDRESS:5432: 
+09:13:20.523 cloudnative-pg-6d8845979b-5rr6p Quorum check algorithm results
+09:13:20.524 cloudnative-pg-6d8845979b-5rr6p Strong consistency check failed. Preventing failover.
+09:13:21.598 db-1 Acquiring primary lease
+09:13:21.608 db-1 Acquired primary lease
+09:13:21.608 db-1 Attempting to acquire leader lease...
+09:13:21.608 db-1 Handing off to the leader-election renewal loop for the lease we already hold
+09:13:21.619 db-1 Successfully acquired lease
+09:13:21.635 db-1 postmaster started
+09:13:21.692 db-1 ending log output to stderr
+09:13:21.694 db-1 listening on IPv4 address "ADDRESS", port 5432
+09:13:21.694 db-1 listening on IPv6 address "::", port 5432
+09:13:21.694 db-1 starting PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+09:13:21.704 db-1 listening on Unix socket "/controller/run/.s.PGSQL.5432"
+09:13:21.720 db-1 database system was shut down at 2026-12-30 09:12:49 UTC
+09:13:21.746 db-1 database system is ready to accept connections
+09:13:24.374 cloudnative-pg-6d8845979b-5rr6p Waiting for the Kubelet to refresh the readiness probe
+09:13:25.197 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+09:13:25.230 db-3 Refusing to restore future timeline history file
+09:13:25.492 db-1 standby "db-3" is now a candidate for quorum synchronous standby
+09:13:25.492 db-3 started streaming WAL from primary at 0/7000000 on timeline 1
+09:13:29.021 cloudnative-pg-6d8845979b-5rr6p Waiting for the Kubelet to refresh the readiness probe
+
+== errors that LastSeat logged, per second (one request can log more than one)
+09:12:49 ConnectionRefusedError 1
+09:12:49 asyncpg.exceptions.CannotConnectNowError 3
+09:12:49 sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.OperationalError 3
+09:12:49 sqlalchemy.exc.OperationalError 3
+09:12:50 ConnectionRefusedError 7
+09:12:51 ConnectionRefusedError 4
+09:12:52 ConnectionRefusedError 5
+09:12:53 ConnectionRefusedError 5
+09:12:54 ConnectionRefusedError 4
+09:12:55 ConnectionRefusedError 4
+09:12:56 ConnectionRefusedError 4
+09:12:57 ConnectionRefusedError 4
+09:12:58 ConnectionRefusedError 3
+09:12:59 ConnectionRefusedError 4
+09:13:00 ConnectionRefusedError 4
+09:13:01 ConnectionRefusedError 3
+09:13:02 ConnectionRefusedError 4
+09:13:03 ConnectionRefusedError 4
+09:13:04 ConnectionRefusedError 4
+09:13:05 ConnectionRefusedError 4
+09:13:06 ConnectionRefusedError 3
+09:13:07 ConnectionRefusedError 3
+09:13:08 ConnectionRefusedError 4
+09:13:09 ConnectionRefusedError 4
+09:13:10 ConnectionRefusedError 3
+09:13:11 ConnectionRefusedError 4
+09:13:12 ConnectionRefusedError 3
+09:13:13 ConnectionRefusedError 4
+09:13:14 ConnectionRefusedError 4
+09:13:15 ConnectionRefusedError 4
+09:13:16 ConnectionRefusedError 3
+09:13:17 ConnectionRefusedError 1
+09:13:19 TimeoutError 3
+09:13:19 asyncio.exceptions.CancelledError 3
+09:13:20 TimeoutError 4
+09:13:20 asyncio.exceptions.CancelledError 4
+09:13:21 TimeoutError 4
+09:13:21 asyncio.exceptions.CancelledError 4
+09:13:22 TimeoutError 4
+09:13:22 asyncio.exceptions.CancelledError 4
+09:13:23 TimeoutError 4
+09:13:23 asyncio.exceptions.CancelledError 4
+09:13:24 TimeoutError 4
+09:13:24 asyncio.exceptions.CancelledError 4
+09:13:32 TimeoutError 1
+09:13:32 asyncio.exceptions.CancelledError 1
+09:13:33 TimeoutError 6
+09:13:33 asyncio.exceptions.CancelledError 6
+09:13:34 TimeoutError 3
+09:13:34 asyncio.exceptions.CancelledError 3
+09:13:35 TimeoutError 2
+09:13:35 asyncio.exceptions.CancelledError 2
+09:13:36 TimeoutError 2
+09:13:36 asyncio.exceptions.CancelledError 2
+09:13:37 TimeoutError 3
+09:13:37 asyncio.exceptions.CancelledError 3

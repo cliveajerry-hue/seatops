@@ -2,7 +2,7 @@ Phase 3 summary. DEV checks with one run each, not final results. Written by sum
 FAILED, RECOVERY and the waits: users A and B. LOST, DOUBLE and UNKNOWN: all three users.
 SLOW: right answers that took more than 2 s. LONGEST: the longest wait for a right answer that came within 10 s.
 HUNG: the longest wait of a failed request. k6 gives up after 45 s.
-Dead connections: requests of A and B that started in the first 5 s of the outage, when LastSeat or Traefik still used connections to the dead node.
+First 5 s: every request of A and B that started in the first 5 s of the outage, right or wrong. Long ones probably used a connection to the dead node.
 
 == none
 SETUP     FAILED  RECOVERY                                                     SLOW  LONGEST  HUNG   LOST  DOUBLE  UNKNOWN      FILE
@@ -23,15 +23,15 @@ hardened  14      3.5 s                                                        0
 == app-node
 SETUP     FAILED  RECOVERY                                                     SLOW  LONGEST  HUNG   LOST  DOUBLE  UNKNOWN      FILE
 basic     1394    349.5 s                                                      31    10.0s    45.0s  0     0       1858 (0 saved) results/phase3-basic-app-node-1.txt
-          dead connections: 22 requests took 30.4 to 45.0 s
+          first 5 s: 22 requests took 30.4 to 45.0 s
 not used: results/phase3-hardened-app-node-1.txt, BAD RUN: the laptop's internet dropped, or it was not checked
 hardened  163     57.0 s                                                       8     7.8s     12.0s  0     0       163 (0 saved) results/phase3-hardened-app-node-2.txt
-          dead connections: 20 requests took 0.4 to 12.0 s
+          first 5 s: 20 requests took 0.4 to 12.0 s
 
 == db-node
 SETUP     FAILED  RECOVERY                                                     SLOW  LONGEST  HUNG   LOST  DOUBLE  UNKNOWN      FILE
 not used: results/phase3-basic-db-node-1.txt, BAD RUN: the laptop's internet dropped, or it was not checked
 basic     2165    not back while the node was off for 8.0 minutes              31    9.6s     33.1s  0     0       3002 (0 saved) results/phase3-basic-db-node-2.txt
-          dead connections: 19 requests took 5.4 to 16.9 s
+          first 5 s: 20 requests took 0.4 to 16.9 s
 hardened  384     97.0 s                                                       16    5.6s     14.4s  0     0       459 (1 saved) results/phase3-hardened-db-node-1.txt
-          dead connections: 20 requests took 7.4 to 14.4 s
+          first 5 s: 20 requests took 7.4 to 14.4 s
