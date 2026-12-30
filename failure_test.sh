@@ -88,7 +88,7 @@ operator_to_node_1() {
 }
 
 # So that an app pod that moves to another node never waits for a download, whatever ran before.
-app_image() { ./seatops.sh ssh "$1" sudo k3s crictl pull -q "$(sed -n 's/^ *image: //p' cluster/basic/app.yaml)" >/dev/null && echo "seatops-$1 ok"; }
+app_image() { ./seatops.sh ssh "$1" sudo k3s crictl pull "$(sed -n 's/^ *image: //p' cluster/basic/app.yaml)" >/dev/null && echo "seatops-$1 ok"; }
 
 # Prints etcd's own health answer, and whether this node leads etcd.
 etcd_state() {

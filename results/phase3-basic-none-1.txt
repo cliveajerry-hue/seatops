@@ -1,0 +1,26 @@
+Phase 3 failure test: none in basic, run 1. DEV check, not a final result.
+Commit: 8a90c51
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2026-12-30T06:29:44Z
+Failures and recovery time: users A and B only. Lost, double and unknown bookings: all three users
+
+== checks before the load
+nodes: 3 Ready and voting in etcd, Traefik and page on all 3
+etcd healthy on: 3 nodes
+setup: basic
+DNS copies ready: 3
+database operators ready: 3
+database copies ready: 1
+standbys with everything the main copy has: 0
+main database on: seatops-1
+app on: seatops-2
+Redis on: seatops-3
+Prometheus and Grafana on: seatops-3 seatops-3
+test data: 0 users, 0 bookings, free seats 1 to 2000, 2000
+Kubernetes controller leader: seatops-1
+database operator leader: seatops-1
+BAD RUN: app image already on: 0 nodes, expected 3 nodes
+etcd leader, not controlled: seatops-1
+CPU credits left: seatops-1 68.47, seatops-2 70.54, seatops-3 69.71
+
+RESULT: BAD RUN
