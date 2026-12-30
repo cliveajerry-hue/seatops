@@ -1,0 +1,68 @@
+Phase 3 failure test: app-crash in basic, run 1. DEV check, not a final result.
+Commit: f7207e0
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2026-12-30T06:43:44Z
+Failures and recovery time: users A and B only. Lost, double and unknown bookings: all three users
+
+== checks before the load
+nodes: 3 Ready and voting in etcd, Traefik and page on all 3
+etcd healthy on: 3 nodes
+setup: basic
+DNS copies ready: 3
+database operators ready: 3
+database copies ready: 1
+standbys with everything the main copy has: 0
+main database on: seatops-1
+app on: seatops-2
+Redis on: seatops-3
+Prometheus and Grafana on: seatops-3 seatops-3
+test data: 0 users, 0 bookings, free seats 1 to 2000, 2000
+Kubernetes controller leader: seatops-1
+database operator leader: seatops-1
+app image already on: 3 nodes
+etcd leader, not controlled: seatops-1
+CPU credits left: seatops-1 76.6, seatops-2 79.85, seatops-3 78.91
+
+== load
+2 new seats per second for 240 s, users A and B at the same moment, user C 120 s later. New connection each, 45 s timeout
+06:45:48Z first booking
+06:46:13Z memory in MB under load
+seatops-1: used 1688, available 6193, total 7882
+seatops-2: used 1398, available 6484, total 7882
+seatops-3: used 1689, available 6192, total 7882
+06:46:48Z SIGKILL asked for
+killed the first process of container app on seatops-2, and the kernel ends the others with it
+06:46:51Z restarts and exit code of that container: 1 137
+06:51:49Z load ended
+
+== after the load
+database copies ready: 1
+no open transaction from the app for 65 s
+k6's clock against the laptop's: 39 ms before, 50 ms after
+CPU credits left: seatops-1 80.69, seatops-2 84.37, seatops-3 83.53
+another website, asked once a second: 0 failed of 366, 0 in a row
+
+== what the cluster did
+06:45:46Z main database: db-1, 1 ready, Cluster in healthy state
+06:45:46Z app ready on: seatops-2
+06:45:46Z nodes not ready: none
+06:46:54Z app ready on: none
+06:46:58Z app ready on: seatops-2
+
+== result
+requests by A and B: 960
+failed requests: 3
+confirmed: 479, refused: 478
+seats not sold right the first time: 2 of 480
+first failure after the command: 1.9 s
+recovery time: 1.0 s
+user C, 120 s later: 480 requests, 1 confirmed, 479 refused, 0 failed
+bookings in the database: 480
+lost bookings: 0
+double bookings: 0
+unknown bookings: 3, of which saved: 0
+refused although nobody has the seat: 0
+failed with status 502: 3, took 0.4 to 0.4 s
+latest start against the clock: 5 ms
+
+RESULT: valid

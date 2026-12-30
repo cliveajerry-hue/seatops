@@ -1,0 +1,61 @@
+Phase 3 failure test: none in basic, run 2. DEV check, not a final result.
+Commit: f7207e0
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2026-12-30T06:33:04Z
+Failures and recovery time: users A and B only. Lost, double and unknown bookings: all three users
+
+== checks before the load
+nodes: 3 Ready and voting in etcd, Traefik and page on all 3
+etcd healthy on: 3 nodes
+setup: basic
+DNS copies ready: 3
+database operators ready: 3
+database copies ready: 1
+standbys with everything the main copy has: 0
+main database on: seatops-1
+app on: seatops-2
+Redis on: seatops-3
+Prometheus and Grafana on: seatops-3 seatops-3
+test data: 0 users, 0 bookings, free seats 1 to 2000, 2000
+Kubernetes controller leader: seatops-1
+database operator leader: seatops-1
+app image already on: 3 nodes
+etcd leader, not controlled: seatops-1
+CPU credits left: seatops-1 70.13, seatops-2 72.49, seatops-3 71.66
+
+== load
+2 new seats per second for 240 s, users A and B at the same moment, user C 120 s later. New connection each, 45 s timeout
+06:35:08Z first booking
+06:35:33Z memory in MB under load
+seatops-1: used 1718, available 6163, total 7882
+seatops-2: used 1352, available 6529, total 7882
+seatops-3: used 1682, available 6200, total 7882
+06:41:09Z load ended
+
+== after the load
+database copies ready: 1
+no open transaction from the app for 65 s
+k6's clock against the laptop's: 48 ms before, 18 ms after
+CPU credits left: seatops-1 74.77, seatops-2 77.75, seatops-3 76.88
+another website, asked once a second: 0 failed of 366, 0 in a row
+
+== what the cluster did
+06:35:06Z main database: db-1, 1 ready, Cluster in healthy state
+06:35:06Z app ready on: seatops-2
+06:35:06Z nodes not ready: none
+
+== result
+requests by A and B: 960
+failed requests: 0
+confirmed: 480, refused: 480
+seats not sold right the first time: 0 of 480
+recovery time: not needed, nothing failed
+user C, 120 s later: 480 requests, 0 confirmed, 480 refused, 0 failed
+bookings in the database: 480
+lost bookings: 0
+double bookings: 0
+unknown bookings: 0, of which saved: 0
+refused although nobody has the seat: 0
+latest start against the clock: 2 ms
+
+RESULT: valid
