@@ -286,7 +286,7 @@ run_test() { # TEST LOG
   check_credits
   awk -F'\t' '$3 != 200 { failed++; if (++run > worst) worst = run; next } { run = 0 }
     END { printf "another website, asked once a second: %d failed of %d, %d in a row\n", failed, NR, worst; exit worst > 1 || NR < seconds }' seconds="$seconds" "$tmp/internet" ||
-    bad "the laptop's internet dropped, or it was not checked"
+    bad "the online check failed more than once in a row, or did not run"
   db "SELECT b.id, b.seat_id, upper(left(u.email, 1)), b.status FROM bookings b JOIN users u ON u.id = b.user_id ORDER BY b.id" | tr '|' '\t' >"$tmp/db" ||
     bad "could not read the bookings from the database"
   for _ in {1..20}; do [ "$(sed -n 's/.* alerts firing: //p' "$tmp/story" | tail -1)" != none ] || break; sleep 3; done
