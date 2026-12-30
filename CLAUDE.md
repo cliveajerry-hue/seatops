@@ -16,7 +16,7 @@ Run from Git Bash on Windows, signed in with `az login`. `kubectl` 1.37 must be 
 - `./lastseat_check.sh FILE` books seats over HTTPS and writes a result file. Run it right after `setup`
 - `./failover_check.sh` deletes the main database pod once while the laptop books seats. Hardened only
 - `./failure_test.sh basic` or `./failure_test.sh hardened` runs every failure test in one setup while k6 books seats, about 80 minutes, and prints a table. Add test names to run only those. k6 runs in Docker inside WSL
-- `./summary.sh` puts all failure tests next to each other in `results/phase3-summary.txt`. `./alert_history.sh FROM FILE` saves when the alerts fired
+- `./summary.sh` puts all failure tests next to each other in `results/phase3-summary.txt`. `./alert_history.sh FROM FILE` saves when the alerts fired. `./why_restarted.sh` prints why a database process ended
 - `./dashboard.sh` opens Grafana on `http://localhost:3000`. `./dashboard.sh FROM TO FILE.png` saves a picture
 - `./bookings_test.sh` tests the comparison with the database, `wsl -e ./load_test.sh` tests the load script
 - `./cost_test.sh` tests the cost list, `./recovery_test.sh` tests the recovery calculation

@@ -176,16 +176,6 @@ watch_cluster() {
   done
 }
 
-# A database process can also end itself. Prints what it said about that before it ended.
-last_words() {
-  local pod
-  for pod in $(kc -n lastseat get pods -l cnpg.io/cluster=db -o 'jsonpath={range .items[?(@.status.containerStatuses[0].restartCount>0)]}{.metadata.name}{"\n"}{end}'); do
-    echo "$pod restarted. Its last messages about the lease, isolation or a shutdown:"
-    kc -n lastseat logs "$pod" -c postgres --previous | grep -iE 'isolat|lease|shut' | tail -12 |
-      sed -E 's/.*"ts":"[^"]*T([^".]*)[^"]*".*"msg":"([^"]*)".*/  \1 \2/' | cut -c1-300 || true
-  done
-}
-
 until_ms() { # sleeps until this time on the laptop's clock
   local left=$(($1 - $(now_ms)))
   ((left <= 0)) || sleep "$((left / 1000)).$(printf %03d $((left % 1000)))"
@@ -305,7 +295,7 @@ run_test() { # TEST LOG
   echo
   echo "== what the cluster did"
   cat "$tmp/story"
-  last_words || true
+  ./why_restarted.sh || true # a database process can also end itself
   echo
   echo "== result"
   awk -v seconds="$seconds" -v late="$LATE" "${args[@]}" -f bookings.awk "$tmp/db" "$log" || touch "$tmp/bad"

@@ -10,6 +10,7 @@ value() { sed -n "s/^$2: //p" "$1" | tail -1; } # FILE NAME
   echo "FAILED, RECOVERY and the waits: users A and B. LOST, DOUBLE and UNKNOWN: all three users."
   echo "SLOW: right answers that took more than 2 s. LONGEST: the longest wait for a right answer that came within 10 s."
   echo "HUNG: the longest wait of a failed request. k6 gives up after 45 s."
+  echo "Dead connections: requests of A and B that started in the first 5 s of the outage, when LastSeat or Traefik still used connections to the dead node."
   row='%-9s %-7s %-60s %-5s %-8s %-6s %-5s %-7s %-12s %s\n'
   for test in none app-crash db-crash app-node db-node; do
     printf '\n== %s\n' "$test"
@@ -27,6 +28,10 @@ value() { sed -n "s/^$2: //p" "$1" | tail -1; } # FILE NAME
       printf "$row" "${setup%%-*}" "$(value "$file" 'failed requests')" "$(value "$file" 'recovery time' | sed 's/^NOT RECOVERED, //; s/^not needed, //')" \
         "$slow" "$longest" "$hung" "$(value "$file" 'lost bookings')" "$(value "$file" 'double bookings')" \
         "$(value "$file" 'unknown bookings' | sed 's/, of which saved: / (/; s/$/ saved)/')" "$file"
+      [[ $test != *-node ]] || sort -t$'\t' -k3n "${file%.txt}.tsv" | awk -F'\t' '$1 == "C" { next }
+        !(($4 == 201 || $4 == 409) && $5 <= 10) && !first { first = $3 }
+        first && $3 < first + 5000 { n++; if (min == "" || $5 < min) min = $5; if ($5 > max) max = $5 }
+        END { printf "          dead connections: %d requests took %.1f to %.1f s\n", n, min, max }'
     done
   done
 } | tee results/phase3-summary.txt
