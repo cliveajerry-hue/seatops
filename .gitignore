@@ -11,6 +11,7 @@ crash.*.log
 
 # Only there while a probe runs
 *.stop
+*.k6
 
 # Keys, certificates and cluster access
 *.pem

@@ -1,7 +1,8 @@
 # Compares the answers from load.js with the bookings in the database and prints the result of one test.
 # First file: booking id, seat, user and status from the database, with tabs. Second file: the log of load.js.
 # Needs -v seconds (how long A and B booked) and -v late (how much later C asked).
-# Optional: -v failed_at (when the failure was asked for, ms since 1970) and -v off_until (when the node was switched on again).
+# Optional: -v failed_at (when the failure was asked for, ms since 1970), -v off_from and -v off_until (while the node was off),
+# and -v none=1 (nothing was broken, so nothing may fail).
 # Failures, the check before the failure and the recovery time use users A and B only, by the start of each request.
 # C asks for a seat later, so C is reported apart. Lost and double bookings count all three.
 # Exit code 1 means a BAD RUN: the numbers must not be used.
@@ -39,6 +40,7 @@ NF != 8 || $1 !~ /^[ABC]$/ { bad("the log has a line that load.js did not write"
   ok = (status == 201 || status == 409) && took <= SLOW
   if (!ok) {
     failures[is_ab]++
+    if (none) bad("a request failed with nothing broken")
     if (is_ab) {
       broken[seat] = 1
       if (failed_at != "" && start < failed_at) bad("a request failed before the failure")
@@ -86,6 +88,8 @@ END {
       if (run == IN_A_ROW) recovered = run_start
     }
   }
+  if (none && unsold) bad("a seat was not sold right with nothing broken")
+  if (failed_at != "" && first != "" && first < failed_at) bad("a seat was not sold right before the failure")
   for (s in refused_seat) if (!active[s]) nobody++
   for (s in sold_twice) twice++
 
@@ -94,11 +98,11 @@ END {
   print "confirmed: " confirmed[1] + 0 ", refused: " refused[1] + 0
   print "seats not sold right the first time: " unsold + 0 " of " seats
   if (failed_at != "" && first != "") printf "first failure after the command: %.1f s\n", (first - failed_at) / 1000
-  if (first == "") print "recovery time: not needed, nothing failed"
-  else if (recovered != "") printf "recovery time: %.1f s\n", (recovered - first) / 1000
-  else if (off_until != "") printf "recovery time: NOT RECOVERED, not back while the node was off for %.1f minutes\n", (off_until - failed_at) / 60000
+  if (first == "" && unsold) print "recovery time: nothing failed while the node was off, but " unsold " seats after it was switched on"
+  else if (first == "") print "recovery time: not needed, nothing failed"
+  else if (recovered != "") printf "recovery time: %.1f s%s\n", (recovered - first) / 1000, again ? ", but " again " more seats failed later" : ""
+  else if (off_until != "") printf "recovery time: NOT RECOVERED, not back while the node was off for %.1f minutes\n", (off_until - off_from) / 60000
   else printf "recovery time: NOT RECOVERED in the %.1f s that A and B went on booking\n", (begins[seats] - first) / 1000
-  print "seats not sold right after that recovery: " again + 0
   if (off_until != "") print "failed requests after the node was switched on: " after_on + 0
   print "user C, " late " s later: " sent["C"] + 0 " requests, " confirmed[0] + 0 " confirmed, " refused[0] + 0 " refused, " failures[0] + 0 " failed"
   print "bookings in the database: " rows + 0

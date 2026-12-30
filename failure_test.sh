@@ -3,9 +3,11 @@
 # Usage: ./failure_test.sh basic|hardened [TEST ...]
 #   none        nothing fails. It must show zero failed requests
 #   app-crash   SIGKILL to the app process on node 2. It restarts on the same node
-#   db-crash    SIGKILL to the main database process on node 1. It restarts on the same node
+#   db-crash    SIGKILL to every process of the main database on node 1. They restart on the same node.
+#               In hardened a standby may become the main copy in the meantime
 #   app-node    power off node 2, which has an app pod but not the main database
-#   db-node     power off node 1, which has the main database
+#   db-node     power off node 1, which has the main database, the leading Kubernetes controller and the leading
+#               database operator. In hardened it also has an app pod
 # Without a TEST it runs all of them in this order, about 80 minutes. Writes results/phase3-SETUP-TEST-RUN.txt and .tsv.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -20,7 +22,7 @@ NODE_SECONDS=690  # the same with a power off. With LATE it must stay under the 
 SEATS=2000
 MIN_CREDITS=10
 
-usage() { sed -n '3,9s/^# \{0,1\}//p' "$0"; exit 1; }
+usage() { sed -n '3,13s/^# \{0,1\}//p' "$0"; exit 1; }
 setup=${1:-}
 [[ $setup =~ ^(basic|hardened)$ ]] || usage
 shift
@@ -31,7 +33,12 @@ if [ "$setup" = basic ]; then copies=1 standbys=0 app_nodes="seatops-2"; else co
 
 work=$(mktemp -d) # every test gets its own folder $tmp in here
 tmp=$work
-trap 'touch "$tmp/stop" "$tmp/internet.stop"; k6_stop; wait; rm -rf -- "${work:?}"' EXIT
+stop_everything() { # also when a test stops halfway: no load goes on, and no node stays off
+  touch "$tmp/stop" "$tmp/internet.stop"
+  k6_stop
+  if [ -s "$tmp/node_off" ]; then az vm start -g seatops-rg -n "$(cat "$tmp/node_off")" -o none; fi
+}
+trap 'stop_everything; wait; rm -rf -- "${work:?}"' EXIT
 
 now_ms() { local us=${EPOCHREALTIME//[.,]/}; echo "${us:0:-3}"; }
 bad() { echo "BAD RUN: $1"; touch "$tmp/bad"; }
@@ -44,7 +51,8 @@ k6_clock() {
   local before after there best=999999 offset=0
   for _ in 1 2 3 4 5; do
     before=$(now_ms)
-    there=$(in_wsl date +%s%3N </dev/null | tr -d '\r')
+    there=$(in_wsl date +%s%N </dev/null | tr -d '\r')
+    there=${there:0:-6} # not %3N: the date in this WSL drops leading zeros there
     after=$(now_ms)
     if ((after - before < best)); then best=$((after - before)) offset=$((there - (before + after) / 2)); fi
   done
@@ -64,6 +72,23 @@ leader_to_node_1() {
     wait_healthy
   done
 }
+
+# The same for the database operator, which does the failover. A deleted pod gives up the lead and starts again.
+operator_leader() { kc -n cnpg-system get lease db9c8771.cnpg.io -o 'jsonpath={.spec.holderIdentity}' | cut -d_ -f1; }
+operator_node() { kc -n cnpg-system get pod "$(operator_leader)" -o 'jsonpath={.spec.nodeName}'; }
+operator_to_node_1() {
+  local tries=12
+  until [ "$(operator_node)" = seatops-1 ]; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || return 1
+    kc -n cnpg-system delete pod "$(operator_leader)" >/dev/null || true
+    sleep 5
+    kc -n cnpg-system rollout status deployment/cloudnative-pg --timeout=120s >/dev/null
+  done
+}
+
+# So that an app pod that moves to another node never waits for a download, whatever ran before.
+app_image() { ./seatops.sh ssh "$1" sudo k3s crictl pull -q "$(sed -n 's/^ *image: //p' cluster/basic/app.yaml)" >/dev/null && echo "seatops-$1 ok"; }
 
 # Prints etcd's own health answer, and whether this node leads etcd.
 etcd_state() {
@@ -97,7 +122,7 @@ in_sync() { db "SELECT count(*) FROM pg_stat_replication WHERE state = 'streamin
 copies_ready() { kc -n lastseat get cluster db -o 'jsonpath={.status.readyInstances}'; }
 
 checks() {
-  local etcd operator
+  local etcd
   echo "== checks before the load"
   if healthy; then echo "nodes: 3 Ready and voting in etcd, Traefik and page on all 3"; else bad "the cluster is not healthy"; fi
   etcd=$(each_node etcd_state)
@@ -115,26 +140,34 @@ checks() {
   is "test data" "$(db "SELECT (SELECT count(*) FROM users) || ' users, ' || (SELECT count(*) FROM bookings) || ' bookings, free seats ' || min(id) || ' to ' || max(id) || ', ' || count(*) FROM seats WHERE NOT taken AND held_by IS NULL")" \
     "0 users, 0 bookings, free seats 1 to $SEATS, $SEATS"
   is "Kubernetes controller leader" "$(controller_leader)" seatops-1
-  operator=$(kc -n cnpg-system get lease -o 'jsonpath={.items[0].spec.holderIdentity}' | cut -d_ -f1)
-  echo "not controlled: etcd leader $(awk '/leader/ {print $1}' <<<"$etcd"), database operator leader $(kc -n cnpg-system get pod "$operator" -o 'jsonpath={.spec.nodeName}')"
+  is "database operator leader" "$(operator_node)" seatops-1
+  is "app image already on" "$(each_node app_image | grep -c ok) nodes" "3 nodes"
+  echo "etcd leader, not controlled: $(awk '/leader/ {print $1}' <<<"$etcd")"
   check_credits
 }
 
 # Prints every change in the cluster until the stop file exists. Only a story next to the results, never a source for them.
+not_true() { sed -n 's/=[^T].*//p' | paste -sd ' '; }
+is_true() { sed -n 's/=True//p' | sort | paste -sd ' '; }
+alert_names() { grep -o '"alertname":"[^"]*"' | cut -d'"' -f4 | sort -u | paste -sd ' '; }
+tell() { # NAME FILTER [kubectl arguments]
+  local out
+  if out=$(kc --request-timeout=5s "${@:3}" 2>/dev/null); then out=$("$2" <<<"$out"); else out="unknown, the Kubernetes API did not answer"; fi
+  echo "$1|${out:-none}"
+}
 watch_cluster() {
-  local name line
+  local name line ready='{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}'
   local -A last
-  k() { kc --request-timeout=5s "$@"; }
   while [ ! -e "$tmp/stop" ]; do
     {
-      echo "nodes not ready|$(k get nodes -o 'jsonpath={range .items[*]}{.metadata.name}{"="}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' | sed -n 's/=[^T].*//p' | paste -sd ' ')" &
-      echo "app ready on|$(k -n lastseat get pods -l app=lastseat -o 'jsonpath={range .items[*]}{.spec.nodeName}{"="}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' | sed -n 's/=True//p' | sort | paste -sd ' ')" &
-      echo "main database|$(k -n lastseat get cluster db -o 'jsonpath={.status.currentPrimary}, {.status.readyInstances} ready, {.status.phase}')" &
-      echo "alerts firing|$(k get --raw '/api/v1/namespaces/monitoring/services/prometheus:9090/proxy/api/v1/query?query=ALERTS%7Balertstate%3D%22firing%22%7D' | grep -o '"alertname":"[^"]*"' | cut -d'"' -f4 | sort -u | paste -sd ' ')" &
+      tell "nodes not ready" not_true get nodes -o "jsonpath={range .items[*]}{.metadata.name}{\"=\"}$ready" &
+      tell "app ready on" is_true -n lastseat get pods -l app=lastseat -o "jsonpath={range .items[*]}{.spec.nodeName}{\"=\"}$ready" &
+      tell "main database" cat -n lastseat get cluster db -o 'jsonpath={.status.currentPrimary}, {.status.readyInstances} ready, {.status.phase}' &
+      tell "alerts firing" alert_names get --raw '/api/v1/namespaces/monitoring/services/prometheus:9090/proxy/api/v1/query?query=ALERTS%7Balertstate%3D%22firing%22%7D' &
       wait
-    } 2>/dev/null >"$tmp/state"
+    } >"$tmp/state"
     while IFS='|' read -r name line; do
-      [ "${last[$name]-unset}" = "$line" ] || echo "$(stamp) $name: ${line:-none}"
+      [ "${last[$name]-}" = "$line" ] || echo "$(stamp) $name: $line"
       last[$name]=$line
     done <"$tmp/state"
     sleep 2
@@ -152,26 +185,26 @@ crash() { # NODE CONTAINER. The kernel ends the process at once, and Kubernetes 
     id=$(sudo k3s crictl ps -q --label io.kubernetes.pod.namespace=lastseat --label io.kubernetes.container.name='"$2"')
     pid=$(sudo k3s crictl inspect -o go-template --template "{{.info.pid}}" "$id")
     sudo kill -9 "$pid"
-    echo "killed the main process of container '"$2"' on $(hostname)"'
+    echo "killed the first process of container '"$2"' on $(hostname), and the kernel ends the others with it"'
 }
 restarts() { # NODE LABEL. Prints how often the container restarted and how it ended the last time
   kc -n lastseat get pods -l "$2" --field-selector "spec.nodeName=seatops-$1" \
     -o 'jsonpath={.items[0].status.containerStatuses[0].restartCount} {.items[0].status.containerStatuses[0].lastState.terminated.exitCode}'
 }
 
-# A late save must not be missed. A request inside LastSeat can wait 30 s for a database connection,
-# so there must be no open transaction for 40 s in a row.
+# A late save must not be missed. A request inside LastSeat can wait 30 s for a database connection, and it needs one twice,
+# so there must be no open transaction for 65 s in a row.
 wait_for_saves() {
   local quiet_since tries=150 open
   quiet_since=$(now_ms)
-  while (($(now_ms) - quiet_since < 40000)); do
+  while (($(now_ms) - quiet_since < 65000)); do
     tries=$((tries - 1))
     [ "$tries" -gt 0 ] || { bad "the app still has open transactions"; return; }
     open=$(db "SELECT count(*) FROM pg_stat_activity WHERE usename = 'lastseat' AND (xact_start IS NOT NULL OR state <> 'idle')" 2>/dev/null || echo unknown)
     [ "$open" = 0 ] || quiet_since=$(now_ms)
     sleep 1
   done
-  echo "no open transaction from the app for 40 s"
+  echo "no open transaction from the app for 65 s"
 }
 
 run_test() { # TEST LOG
@@ -183,6 +216,7 @@ run_test() { # TEST LOG
     db-node) node=1 seconds=$NODE_SECONDS ;;
   esac
   checks
+  [ ! -e "$tmp/bad" ] || return 0 # the numbers could not be used anyway
   offset=$(k6_clock)
   echo
   echo "== load"
@@ -206,29 +240,31 @@ run_test() { # TEST LOG
   echo "$(stamp) memory in MB under load"
   each_node node_memory
   until_ms $((start + BEFORE * 1000))
+  [ "$test" != none ] || args=(-v none=1)
   if [ -n "$node" ]; then args=(-v "failed_at=$(($(now_ms) + offset))"); fi
   if [ -n "$container" ]; then
     echo "$(stamp) SIGKILL asked for"
     crash "$node" "$container" || bad "the process was not killed"
     for _ in {1..30}; do
-      proof=$(restarts "$node" "$label")
+      proof=$(restarts "$node" "$label") || proof="0 unknown"
       [ "${proof%% *}" = 0 ] || break
       sleep 1
     done
     is "$(stamp) restarts and exit code of that container" "$proof" "1 137"
   elif [ -n "$node" ]; then
     echo "$(stamp) power off of seatops-$node asked for"
+    echo "seatops-$node" >"$tmp/node_off"
     az vm stop -g seatops-rg -n "seatops-$node" --skip-shutdown -o none || bad "the power off failed"
     off_ms=$(now_ms)
     echo "$(stamp) Azure says it is off"
     until_ms $((off_ms + (OFF - 60) * 1000))
     echo "$(stamp) memory in MB with seatops-$node off"
-    for n in 1 2 3; do [ "$n" = "$node" ] || node_memory "$n"; done
+    for n in 1 2 3; do [ "$n" = "$node" ] || node_memory "$n" || echo "seatops-$n: could not read it"; done
     is "seatops-$node is Ready" "$(kc get node "seatops-$node" -o 'jsonpath={.status.conditions[?(@.type=="Ready")].status}')" Unknown
     until_ms $((off_ms + OFF * 1000))
-    args+=(-v "off_until=$(($(now_ms) + offset))")
+    args+=(-v "off_from=$((off_ms + offset))" -v "off_until=$(($(now_ms) + offset))")
     echo "$(stamp) power on asked for"
-    az vm start -g seatops-rg -n "seatops-$node" -o none || bad "the power on failed"
+    if az vm start -g seatops-rg -n "seatops-$node" -o none; then : >"$tmp/node_off"; else bad "the power on failed"; fi
     echo "$(stamp) Azure says it is on"
   fi
   wait "$load" || bad "k6 failed"
@@ -247,8 +283,8 @@ run_test() { # TEST LOG
   ((offset_after - offset < 300 && offset - offset_after < 300)) || bad "the two clocks drifted apart"
   check_credits
   awk -F'\t' '$3 != 200 { failed++; if (++run > worst) worst = run; next } { run = 0 }
-    END { printf "another website, asked once a second: %d failed of %d, %d in a row\n", failed, NR, worst; exit worst > 1 }' "$tmp/internet" ||
-    bad "the laptop's internet dropped"
+    END { printf "another website, asked once a second: %d failed of %d, %d in a row\n", failed, NR, worst; exit worst > 1 || NR < seconds }' seconds="$seconds" "$tmp/internet" ||
+    bad "the laptop's internet dropped, or it was not checked"
   db "SELECT b.id, b.seat_id, upper(left(u.email, 1)), b.status FROM bookings b JOIN users u ON u.id = b.user_id ORDER BY b.id" | tr '|' '\t' >"$tmp/db" ||
     bad "could not read the bookings from the database"
   for _ in {1..20}; do [ "$(sed -n 's/.* alerts firing: //p' "$tmp/story" | tail -1)" != none ] || break; sleep 3; done
@@ -264,7 +300,7 @@ run_test() { # TEST LOG
 
 value() { sed -n "s/^$2: //p" "$1" | tail -1; } # FILE NAME
 table() { # FILES
-  local file s t row='%-9s %-10s %-7s %-46s %-5s %-7s %-14s %s\n'
+  local file s t row='%-9s %-10s %-7s %-60s %-5s %-7s %-14s %s\n'
   echo
   # shellcheck disable=SC2059 # the format is fixed, just above
   printf "$row" SETUP TEST FAILED RECOVERY LOST DOUBLE UNKNOWN RUN
@@ -277,6 +313,8 @@ table() { # FILES
   done
 }
 
+# An error message of az or kubectl may hold these, and result files go to git.
+MASK='s/[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/ID/g; s/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/ADDRESS/g; s/[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+/EMAIL/g'
 files=()
 for t; do
   run=1
@@ -288,22 +326,24 @@ for t; do
   set +e # a test that stops halfway must still say so in its file
   (
     set -e
+    trap stop_everything EXIT
     header "Phase 3 failure test: $t in $setup, run $run. DEV check, not a final result."
     echo "Failures and recovery time: users A and B only. Lost, double and unknown bookings: all three users"
     echo
     wait_healthy || touch "$tmp/bad" "$tmp/broken"
     leader_to_node_1 || bad "could not move the Kubernetes controller leader to seatops-1"
+    operator_to_node_1 || bad "could not move the database operator leader to seatops-1"
     ./seatops.sh setup "$setup" >"$tmp/setup" 2>&1 || { tail -20 "$tmp/setup"; bad "the setup failed"; touch "$tmp/broken"; }
     if [ ! -e "$tmp/broken" ]; then run_test "$t" "$name.tsv"; fi
     echo
     if [ -e "$tmp/bad" ]; then echo "RESULT: BAD RUN"; else echo "RESULT: valid"; fi
-  ) 2>&1 | tee "$name.txt"
+  ) 2>&1 | sed -uE "$MASK" | tee "$name.txt"
   set -e
   if ! grep -q '^RESULT: ' "$name.txt"; then
     printf 'BAD RUN: the test script itself stopped halfway\nRESULT: BAD RUN\n' | tee -a "$name.txt"
     break
   fi
   [ ! -e "$tmp/broken" ] || { echo "Stopped: the cluster did not come back"; break; }
-  if [ "$t" = none ] && [ "$(value "$name.txt" 'failed requests')" != 0 ]; then echo "Stopped: requests failed with nothing broken"; break; fi
+  if [ "$t" = none ] && [ "$(value "$name.txt" RESULT)" != valid ]; then echo "Stopped: the run with nothing broken is not clean"; break; fi
 done
 table "${files[@]}"

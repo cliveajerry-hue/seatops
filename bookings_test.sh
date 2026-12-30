@@ -83,7 +83,6 @@ check -v failed_at=1050000; valid
 expect "failed requests: 20"
 expect "first failure after the command: 1.0 s"
 expect "recovery time: 5.0 s"
-expect "seats not sold right after that recovery: 0"
 
 # C's failures and late answers count apart. C asked for seat 65 at the same time as A and B for seat 105.
 # Joined by seat number, C would move the start of the outage back to seat 65, before the failure.
@@ -105,25 +104,36 @@ expect "confirmed: 200, refused: 200"
 # 59 good seats are not enough. The outage starts at seat 103 and ends at seat 163 or never.
 fails
 answer B 113 113 500 0.4 - -
-answer B 142 142 500 0.4 - -
+answer B 141 141 500 0.4 - -
 check -v failed_at=1050000; valid
 expect "recovery time: NOT RECOVERED in the 48.5 s that A and B went on booking"
 
 # The node goes on again at seat 161 (80 s in). Good seats from then on do not count.
 fails
-check -v failed_at=1050000 -v off_until=1080000; valid
+check -v failed_at=1050000 -v off_from=1050000 -v off_until=1080000; valid
 expect "recovery time: NOT RECOVERED, not back while the node was off for 0.5 minutes"
 fails
-check -v failed_at=1050000 -v off_until=1086000; valid
+check -v failed_at=1050000 -v off_from=1050000 -v off_until=1086000; valid
 expect "recovery time: 5.0 s"
 fails
 answer A 190 191 500 0.4 - -
-check -v failed_at=1050000 -v off_until=1086000; valid
+check -v failed_at=1050000 -v off_from=1050000 -v off_until=1086000; valid
 expect "recovery time: 5.0 s"
 expect "failed requests after the node was switched on: 2"
-expect "seats not sold right after that recovery: 0"
+
+# Back for 61 seats, then out again. The short recovery time must not stand alone.
+good; answer A 103 103 500 0.4 - -; answer A 165 200 500 0.4 - -
+check -v failed_at=1050000; valid
+expect "recovery time: 0.5 s, but 36 more seats failed later"
+
+# Nothing fails until the node comes back.
+good; answer A 190 191 500 0.4 - -
+check -v failed_at=1050000 -v off_from=1050000 -v off_until=1086000; valid
+expect "recovery time: nothing failed while the node was off, but 2 seats after it was switched on"
 
 # Bad runs.
+good; answer C 5 5 500 0.4 - -; check -v none=1; invalid "a request failed with nothing broken"
+fails; answer A 50 50 409 0.4 - app; unsave 50; check -v failed_at=1050000; invalid "a seat was not sold right before the failure"
 fails; answer B 90 90 500 0.4 - -; check -v failed_at=1050000; invalid "a request failed before the failure"
 good; echo "Request Failed" >>"$dir/log"; check; invalid "the log has a line that load.js did not write"
 good; sed -i 77d "$dir/log"; check; invalid "k6 skipped or lost requests"
