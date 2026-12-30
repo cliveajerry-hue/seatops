@@ -24,6 +24,13 @@ spec:
     size: 5Gi
   affinity:
     podAntiAffinityType: required
+    nodeAffinity:
+      # The first copy, which is the main one, starts here. See app.yaml.
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+              - {key: kubernetes.io/hostname, operator: In, values: [seatops-1]}
   resources:
     requests:
       cpu: 250m
@@ -52,6 +59,14 @@ spec:
       labels:
         app: redis
     spec:
+      affinity:
+        nodeAffinity:
+          # The node that no failure test touches. See app.yaml.
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - {key: kubernetes.io/hostname, operator: In, values: [seatops-3]}
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true

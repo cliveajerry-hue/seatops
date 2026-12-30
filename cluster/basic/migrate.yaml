@@ -1,4 +1,4 @@
-# Runs once, before the app starts: makes the tables and the test data, one event with seats 1 to 500.
+# Runs once, before the app starts: makes the tables and the test data, one event with seats 1 to 2000.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -39,7 +39,7 @@ spec:
                   engine = create_async_engine(os.environ["DATABASE_URL"])
                   async with engine.begin() as conn:
                       if await conn.scalar(text("SELECT count(*) FROM events")) == 0:
-                          await insert_event(conn, "SeatOps test event", 500)
+                          await insert_event(conn, "SeatOps test event", 2000)
                   await engine.dispose()
 
               asyncio.run(main())

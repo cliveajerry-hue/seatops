@@ -21,6 +21,13 @@ spec:
     spec:
       automountServiceAccountToken: false
       affinity:
+        nodeAffinity:
+          # Where it starts, so every failure test hits the same things. It may still move to another node.
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - {key: kubernetes.io/hostname, operator: In, values: [seatops-2]}
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             - topologyKey: kubernetes.io/hostname
