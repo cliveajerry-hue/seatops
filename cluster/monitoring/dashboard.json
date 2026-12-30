@@ -306,7 +306,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "count by (node) (container_memory_working_set_bytes{namespace=\"lastseat\",container=\"app\"})",
+     "expr": "group by (node) (container_memory_working_set_bytes{namespace=\"lastseat\",container=\"app\"}) and on (node) up{job=\"kubelet\"} == 1",
      "legendFormat": "{{node}}"
     }
    ],
@@ -388,7 +388,7 @@
   },
   {
    "type": "timeseries",
-   "title": "Memory in use per node",
+   "title": "Memory per node, including files read recently (result files use free, which leaves those out)",
    "gridPos": {
     "x": 0,
     "y": 21,
@@ -402,7 +402,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "container_memory_working_set_bytes{id=\"/\"}",
+     "expr": "container_memory_working_set_bytes{id=\"/\"} and on (node) up{job=\"kubelet\"} == 1",
      "legendFormat": "{{node}}"
     }
    ],
