@@ -4,8 +4,8 @@ groups:
     rules:
       - alert: BookingsFailing
         expr: |
-          sum(rate(traefik_service_requests_total{service=~"lastseat.*",code=~"5.."}[30s]))
-            / sum(rate(traefik_service_requests_total{service=~"lastseat.*"}[30s])) > 0.05
+          sum(rate(traefik_service_requests_total{service=~"httproute-lastseat-.*",code=~"5.."}[30s]))
+            / sum(rate(traefik_service_requests_total{service=~"httproute-lastseat-.*"}[30s])) > 0.05
         for: 5s
         annotations:
           summary: More than 5% of the answers in the last 30 seconds were server errors

@@ -25,7 +25,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (code) (rate(traefik_service_requests_total{service=~\"lastseat.*\"}[20s]))",
+     "expr": "sum by (code) (rate(traefik_service_requests_total{service=~\"httproute-lastseat-.*\"}[20s]))",
      "legendFormat": "{{code}}"
     }
    ],
@@ -132,7 +132,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "max by (alertname, node) (ALERTS{alertstate=\"firing\"})",
+     "expr": "max by (alertname, node) (ALERTS{alertstate=\"firing\"}) or label_replace(vector(0), \"alertname\", \"alert rules\", \"\", \"\")",
      "legendFormat": "{{alertname}} {{node}}"
     }
    ],
@@ -143,16 +143,8 @@
       "lineWidth": 0
      },
      "color": {
-      "mode": "thresholds"
-     },
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "text",
-        "value": null
-       }
-      ]
+      "mode": "fixed",
+      "fixedColor": "text"
      },
      "mappings": [
       {
@@ -161,6 +153,10 @@
         "1": {
          "text": "firing",
          "color": "red"
+        },
+        "0": {
+         "text": "watching",
+         "color": "green"
         }
        }
       }
@@ -205,16 +201,8 @@
       "lineWidth": 0
      },
      "color": {
-      "mode": "thresholds"
-     },
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "text",
-        "value": null
-       }
-      ]
+      "mode": "fixed",
+      "fixedColor": "text"
      },
      "mappings": [
       {
@@ -271,16 +259,8 @@
       "lineWidth": 0
      },
      "color": {
-      "mode": "thresholds"
-     },
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "text",
-        "value": null
-       }
-      ]
+      "mode": "fixed",
+      "fixedColor": "text"
      },
      "mappings": [
       {
@@ -337,16 +317,8 @@
       "lineWidth": 0
      },
      "color": {
-      "mode": "thresholds"
-     },
-     "thresholds": {
-      "mode": "absolute",
-      "steps": [
-       {
-        "color": "text",
-        "value": null
-       }
-      ]
+      "mode": "fixed",
+      "fixedColor": "text"
      },
      "mappings": [
       {
@@ -388,7 +360,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "histogram_quantile(0.95, sum by (le) (rate(traefik_service_request_duration_seconds_bucket{service=~\"lastseat.*\"}[20s])))",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(traefik_service_request_duration_seconds_bucket{service=~\"httproute-lastseat-.*\"}[20s])))",
      "legendFormat": "95th percentile"
     }
    ],
