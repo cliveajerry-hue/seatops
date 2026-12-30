@@ -1,0 +1,98 @@
+Phase 3 failure test: db-node in basic, run 2. DEV check, not a final result.
+Commit: 54c4864
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2026-12-30T07:42:55Z
+Failures and recovery time: users A and B only. Lost, double and unknown bookings: all three users
+
+== checks before the load
+nodes: 3 Ready and voting in etcd, Traefik and page on all 3
+etcd healthy on: 3 nodes
+setup: basic
+DNS copies ready: 3
+database operators ready: 3
+database copies ready: 1
+standbys with everything the main copy has: 0
+main database on: seatops-1
+app on: seatops-2
+Redis on: seatops-3
+Prometheus and Grafana on: seatops-3 seatops-3
+test data: 0 users, 0 bookings, free seats 1 to 2000, 2000
+Kubernetes controller leader: seatops-1
+database operator leader: seatops-1
+app image already on: 3 nodes
+etcd leader, not controlled: seatops-1
+CPU credits left: seatops-1 107.51, seatops-2 111.22, seatops-3 118.11
+
+== load
+2 new seats per second for 690 s, users A and B at the same moment, user C 120 s later. New connection each, 45 s timeout
+07:46:16Z first booking
+07:46:42Z memory in MB under load
+seatops-1: used 1455, available 6427, total 7882
+seatops-2: used 1343, available 6538, total 7882
+seatops-3: used 1637, available 6244, total 7882
+07:47:17Z power off of seatops-1 asked for
+WARNING: About to power off the specified VM...
+It will continue to be billed. To deallocate a VM, run: az vm deallocate.
+07:47:26Z Azure says it is off
+07:54:26Z memory in MB with seatops-1 off
+seatops-2: used 1415, available 6467, total 7882
+seatops-3: used 1858, available 6024, total 7882
+seatops-1 is Ready: Unknown
+07:55:26Z power on asked for
+07:55:40Z Azure says it is on
+07:59:48Z load ended
+
+== after the load
+database copies ready: 1
+no open transaction from the app for 65 s
+k6's clock against the laptop's: 63 ms before, 30 ms after
+CPU credits left: seatops-1 110.69, seatops-2 120.57, seatops-3 127.22
+another website, asked once a second: 0 failed of 816, 0 in a row
+
+== what the cluster did
+07:46:14Z main database: db-1, 1 ready, Cluster in healthy state
+07:46:14Z nodes not ready: none
+07:46:14Z alerts firing: none
+07:46:14Z app ready on: seatops-2
+07:47:26Z nodes not ready: unknown, the Kubernetes API did not answer
+07:47:26Z app ready on: unknown, the Kubernetes API did not answer
+07:47:26Z main database: unknown, the Kubernetes API did not answer
+07:47:26Z alerts firing: unknown, the Kubernetes API did not answer
+07:47:31Z main database: db-1, 1 ready, Cluster in healthy state
+07:47:31Z app ready on: seatops-2
+07:47:31Z alerts firing: none
+07:47:31Z nodes not ready: none
+07:47:42Z main database: db-1, 1 ready, Instance Status Extraction Error: HTTP communication issue
+07:47:45Z alerts firing: BookingsFailing
+07:47:49Z alerts firing: BookingsFailing NodeDown
+07:48:26Z nodes not ready: seatops-1
+07:48:30Z main database: db-1,  ready, Instance Status Extraction Error: HTTP communication issue
+07:53:31Z main database: db-1,  ready, Waiting for the instances to become active
+07:55:54Z app ready on: unknown, the Kubernetes API did not answer
+07:56:04Z app ready on: seatops-2
+07:56:16Z nodes not ready: none
+07:56:19Z alerts firing: BookingsFailing
+07:56:29Z main database: db-1, 1 ready, Cluster in healthy state
+07:57:00Z alerts firing: none
+
+== result
+requests by A and B: 2760
+failed requests: 2165
+confirmed: 342, refused: 338
+seats not sold right the first time: 1084 of 1380
+first failure after the command: 1.8 s
+recovery time: NOT RECOVERED, not back while the node was off for 8.0 minutes
+failed requests after the node was switched on: 214
+user C, 120 s later: 1380 requests, 241 confirmed, 217 refused, 966 failed
+bookings in the database: 583
+lost bookings: 0
+double bookings: 0
+unknown bookings: 3002, of which saved: 0
+refused although nobody has the seat: 0
+all three users, failed with status 201: 87, took 10.1 to 31.4 s
+all three users, failed with status 409: 42, took 10.1 to 30.3 s
+all three users, failed with status 500: 2932, took 2.3 to 33.1 s
+all three users, failed with status 502: 70, took 0.3 to 0.7 s
+latest start against the clock: 2 ms
+
+RESULT: valid
