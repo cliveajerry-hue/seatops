@@ -5,22 +5,6 @@ set -euo pipefail
 cd "$(dirname "$0")"
 . ./results.sh
 out=results/phase1-node-test.txt
-stamp() { date -u +%H:%M:%SZ; }
-
-# Every node Ready and voting in etcd, and Traefik and the page running on all 3.
-healthy() {
-  [ "$(kc get nodes -o 'jsonpath={range .items[*]}{.status.conditions[?(@.type=="Ready")].status}{.status.conditions[?(@.type=="EtcdIsVoter")].status}{" "}{end}')" = "TrueTrue TrueTrue TrueTrue " ] &&
-    [ "$(kc -n kube-system get daemonset traefik -o 'jsonpath={.status.numberReady}')" = 3 ] &&
-    [ "$(kc -n web get daemonset page -o 'jsonpath={.status.numberReady}')" = 3 ]
-}
-wait_healthy() {
-  local tries=100
-  until healthy 2>/dev/null; do
-    tries=$((tries - 1))
-    [ "$tries" -gt 0 ] || { echo "BAD RUN: the cluster is not healthy"; kc get nodes; return 1; }
-    sleep 3
-  done
-}
 
 test_node() { # NODE
   local vm=seatops-$1 log=results/phase1-node-test-$1.tsv probe
@@ -44,6 +28,7 @@ test_node() { # NODE
   sleep 35 # shows whether the returning node causes failures
   touch "$log.stop"
   wait "$probe"
+  trap - RETURN # it would make the stop file again
   awk -f recovery.awk "$log"
 }
 

@@ -9,6 +9,9 @@ tfplan
 crash.log
 crash.*.log
 
+# Only there while a probe runs
+*.stop
+
 # Keys, certificates and cluster access
 *.pem
 *.key

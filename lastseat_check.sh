@@ -29,10 +29,6 @@ sign_in() { # EMAIL, registers and logs in, then sets token
 confirm() { api POST "/seats/$2/confirm" "$1" -H "Idempotency-Key: $3"; } # TOKEN SEAT KEY
 counts() { db "SELECT (SELECT count(*) FROM users) || ' users, ' || (SELECT count(*) FROM bookings) || ' bookings, ' || (SELECT count(*) FROM seats WHERE NOT taken AND held_by IS NULL) || ' free seats'"; }
 
-node_memory() {
-  ./seatops.sh ssh "$1" free -m | awk -v node="seatops-$1" '/^Mem:/ {printf "%s: used %d, available %d, total %d\n", node, $3, $7, $2}'
-}
-
 {
   header "Phase 2 booking check. DEV check, not a final result."
   echo "LastSeat setup: $(kc get namespace lastseat -o 'jsonpath={.metadata.labels.setup}')"
@@ -52,7 +48,7 @@ node_memory() {
   kc -n cnpg-system get pods -o wide --no-headers | awk '{print "operator", $1, $3, $7}'
   echo
   echo "== bookings over https://$HOST"
-  same "clean test data" "$(counts)" "0 users, 0 bookings, 500 free seats"
+  same "clean test data" "$(counts)" "0 users, 0 bookings, 2000 free seats"
   sign_in ann@example.com; ann=$token
   sign_in bob@example.com; bob=$token
   api POST /seats/1/hold "$ann"; expect "Ann holds seat 1" 201

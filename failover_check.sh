@@ -6,8 +6,6 @@ set -euo pipefail
 cd "$(dirname "$0")"
 . ./results.sh
 out=results/phase2-failover.txt log=results/phase2-failover.tsv
-primary() { kc -n lastseat get cluster db -o 'jsonpath={.status.currentPrimary}'; }
-stamp() { date -u +%H:%M:%SZ; }
 [ "$(kc get namespace lastseat -o 'jsonpath={.metadata.labels.setup}')" = hardened ] || { echo "Start the hardened setup first" >&2; exit 1; }
 
 book_seats() { # columns: start (ms since 1970), seat, status, seconds, booking
