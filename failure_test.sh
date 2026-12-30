@@ -150,6 +150,7 @@ checks() {
 not_true() { sed -n 's/=[^T].*//p' | paste -sd ' '; }
 is_true() { sed -n 's/=True//p' | sort | paste -sd ' '; }
 alert_names() { { grep -o '"alertname":"[^"]*"' || true; } | cut -d'"' -f4 | sort -u | paste -sd ' '; }
+restarted() { sed -n '/=0$/d; /=[0-9]/p' | paste -sd ' '; }
 tell() { # NAME FILTER [kubectl arguments]
   local out
   if out=$(kc --request-timeout=5s "${@:3}" 2>/dev/null); then out=$("$2" <<<"$out"); else out="unknown, the Kubernetes API did not answer"; fi
@@ -163,6 +164,7 @@ watch_cluster() {
       tell "nodes not ready" not_true get nodes -o "jsonpath={range .items[*]}{.metadata.name}{\"=\"}$ready" &
       tell "app ready on" is_true -n lastseat get pods -l app=lastseat -o "jsonpath={range .items[*]}{.spec.nodeName}{\"=\"}$ready" &
       tell "main database" cat -n lastseat get cluster db -o 'jsonpath={.status.currentPrimary}, {.status.readyInstances} ready, {.status.phase}' &
+      tell "container restarts" restarted -n lastseat get pods -o 'jsonpath={range .items[*]}{.metadata.name}{"="}{.status.containerStatuses[0].restartCount}{"\n"}{end}' &
       tell "alerts firing" alert_names get --raw '/api/v1/namespaces/monitoring/services/prometheus:9090/proxy/api/v1/query?query=ALERTS%7Balertstate%3D%22firing%22%7D' &
       wait
     } >"$tmp/state"
@@ -171,6 +173,16 @@ watch_cluster() {
       last[$name]=$line
     done <"$tmp/state"
     sleep 2
+  done
+}
+
+# A database process can also end itself. Prints what it said about that before it ended.
+last_words() {
+  local pod
+  for pod in $(kc -n lastseat get pods -l cnpg.io/cluster=db -o 'jsonpath={range .items[?(@.status.containerStatuses[0].restartCount>0)]}{.metadata.name}{"\n"}{end}'); do
+    echo "$pod restarted. Its last messages about the lease, isolation or a shutdown:"
+    kc -n lastseat logs "$pod" -c postgres --previous | grep -iE 'isolat|lease|shut' | tail -12 |
+      sed -E 's/.*"ts":"[^"]*T([^".]*)[^"]*".*"msg":"([^"]*)".*/  \1 \2/' | cut -c1-300 || true
   done
 }
 
@@ -293,6 +305,7 @@ run_test() { # TEST LOG
   echo
   echo "== what the cluster did"
   cat "$tmp/story"
+  last_words || true
   echo
   echo "== result"
   awk -v seconds="$seconds" -v late="$LATE" "${args[@]}" -f bookings.awk "$tmp/db" "$log" || touch "$tmp/bad"
