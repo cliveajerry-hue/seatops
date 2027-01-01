@@ -1,0 +1,67 @@
+What the cluster logged from 2027-01-01T14:12:41 to 2027-01-01T14:15:16 UTC.
+Commit: 25df81e
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2027-01-01T14:19:23Z
+== database and operator
+14:12:49.097 db-2 could not receive data from WAL stream: SSL error: unexpected eof while reading
+14:12:49.097 db-3 could not receive data from WAL stream: SSL error: unexpected eof while reading
+14:12:49.128 db-2 Refusing to restore future timeline history file
+14:12:49.129 db-3 Refusing to restore future timeline history file
+14:12:49.263 db-2 invalid record length at 0/517C2F8: expected at least 24, got 0
+14:12:49.264 db-3 invalid record length at 0/517C2F8: expected at least 24, got 0
+14:12:49.267 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection refused
+14:12:49.268 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection refused
+14:12:49.298 db-2 Refusing to restore future timeline history file
+14:12:49.299 db-3 Refusing to restore future timeline history file
+14:12:49.400 db-2 waiting for WAL to become available at 0/517C310
+14:12:49.401 db-3 waiting for WAL to become available at 0/517C310
+14:12:50.311 db-2 synchronizing replication slots getting replication slot status from primary: failed to connect to `user=streaming_replica database=postgres`: ADDRESS:5432 (db-rw): dial error: dial tcp ADDRESS:5432: 
+14:12:50.910 db-1 Acquiring primary lease
+14:12:50.921 db-1 Acquired primary lease
+14:12:50.921 db-1 Attempting to acquire leader lease...
+14:12:50.921 db-1 Handing off to the leader-election renewal loop for the lease we already hold
+14:12:50.933 db-1 Successfully acquired lease
+14:12:50.937 db-1 postmaster started
+14:12:50.980 db-1 ending log output to stderr
+14:12:50.980 db-1 starting PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+14:12:50.981 db-1 listening on IPv4 address "ADDRESS", port 5432
+14:12:50.981 db-1 listening on IPv6 address "::", port 5432
+14:12:50.989 db-1 listening on Unix socket "/controller/run/.s.PGSQL.5432"
+14:12:50.997 db-1 database system was interrupted; last known up at 2027-01-01 14:10:40 UTC
+14:12:51.104 db-1 database system was not properly shut down; automatic recovery in progress
+14:12:51.121 db-1 redo starts at 0/4000028
+14:12:51.127 db-1 invalid record length at 0/517C2F8: expected at least 24, got 0
+14:12:51.127 db-1 redo done at 0/517C2D0 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+14:12:51.135 db-1 checkpoint starting: end-of-recovery immediate wait
+14:12:51.176 db-1 checkpoint complete: wrote 212 buffers (0.6%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.012 s, sync=0.017 s, total=0.045 s; sync files=99, longest=0.007 s, average=0.001 s; distance=17904 k
+14:12:51.186 db-1 database system is ready to accept connections
+14:12:52.071 cloudnative-pg-6d8845979b-47g5j Waiting for the Kubelet to refresh the readiness probe
+14:12:59.394 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+14:12:59.414 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+14:12:59.423 db-2 Refusing to restore future timeline history file
+14:12:59.445 db-3 Refusing to restore future timeline history file
+14:12:59.672 db-2 started streaming WAL from primary at 0/5000000 on timeline 1
+14:12:59.679 db-1 standby "db-2" is now a candidate for quorum synchronous standby
+14:12:59.703 db-3 started streaming WAL from primary at 0/5000000 on timeline 1
+14:12:59.708 db-1 standby "db-3" is now a candidate for quorum synchronous standby
+14:15:05.301 db-3 synchronizing replication slots getting replication slot status from primary: failed to connect to `user=streaming_replica database=postgres`: ADDRESS:5432 (db-rw): dial error: timeout: dial tcp ADDRE
+
+== errors that LastSeat logged, per second (one request can log more than one)
+14:12:49 ConnectionRefusedError 3
+14:12:50 ConnectionRefusedError 3
+14:12:52 TimeoutError 2
+14:12:52 asyncio.exceptions.CancelledError 2
+14:12:53 TimeoutError 3
+14:12:53 asyncio.exceptions.CancelledError 3
+14:12:54 TimeoutError 5
+14:12:54 asyncio.exceptions.CancelledError 5
+14:12:55 TimeoutError 3
+14:12:55 asyncio.exceptions.CancelledError 3
+14:12:56 TimeoutError 3
+14:12:56 asyncio.exceptions.CancelledError 3
+14:12:57 TimeoutError 2
+14:12:57 asyncio.exceptions.CancelledError 2
+14:12:58 TimeoutError 6
+14:12:58 asyncio.exceptions.CancelledError 6
+14:12:59 TimeoutError 4
+14:12:59 asyncio.exceptions.CancelledError 4

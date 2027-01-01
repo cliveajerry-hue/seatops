@@ -1,0 +1,77 @@
+Final failure test: db-crash in basic, run 1.
+Commit: 25df81e
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2027-01-01T07:55:17Z
+Failures and recovery time: users A and B only. Lost, double and unknown bookings: all three users
+
+== checks before the load
+nodes: 3 Ready and voting in etcd, Traefik and page on all 3
+etcd healthy on: 3 nodes
+setup: basic
+DNS copies ready: 3
+database operators ready: 3
+database copies ready: 1
+standbys with everything the main copy has: 0
+main database on: seatops-1
+app on: seatops-2
+Redis on: seatops-3
+Prometheus and Grafana on: seatops-3 seatops-3
+test data: 0 users, 0 bookings, free seats 1 to 2000, 2000
+Kubernetes controller leader: seatops-1
+database operator leader: seatops-1
+app image already on: 3 nodes
+etcd leader: seatops-1
+CPU credits left: seatops-1 98.85, seatops-2 101.92, seatops-3 103.11
+
+== load
+2 new seats per second for 240 s, users A and B at the same moment, user C 120 s later. New connection each, 45 s timeout
+07:57:26Z first booking
+07:57:51Z memory in MB under load
+seatops-1: used 1523, available 6358, total 7882
+seatops-2: used 1580, available 6302, total 7882
+seatops-3: used 1571, available 6311, total 7882
+07:58:26Z SIGKILL asked for
+killed the first process of container postgres on seatops-1, and the kernel ends the others with it
+07:58:30Z restarts and exit code of that container: 1 137
+08:03:27Z load ended
+
+== after the load
+database copies ready: 1
+no open transaction from the app for 65 s
+k6's clock against the laptop's: 44 ms before, 41 ms after
+CPU credits left: seatops-1 103.69, seatops-2 106.89, seatops-3 108.31
+two other websites, asked once a second: 0 of 366 and 0 of 366 failed, both at once 0, 0 in a row
+
+== what the cluster did
+07:57:24Z app ready on: seatops-2
+07:57:24Z nodes not ready: none
+07:57:24Z alerts firing: none
+07:57:24Z container restarts: none
+07:57:24Z main database: db-1, 1 ready, Cluster in healthy state
+07:58:30Z main database: db-1,  ready, Cluster in healthy state
+07:58:31Z container restarts: db-1=1
+07:58:43Z main database: db-1, 1 ready, Cluster in healthy state
+07:58:50Z alerts firing: BookingsFailing
+07:59:08Z alerts firing: none
+db-1 on seatops-1 restarted. What it logged before that:
+  07:56:13 database system is ready to accept connections
+
+== result
+given to bookings.awk: seconds=240 late=120 failed_at=1798790306842
+requests by A and B: 960
+failed requests: 35
+confirmed: 463, refused: 462
+seats not sold right the first time: 18 of 480
+first failure after the command: 2.4 s
+recovery time: 9.0 s
+user C, 120 s later: 480 requests, 17 confirmed, 463 refused, 0 failed
+bookings in the database: 480
+lost bookings: 0
+double bookings: 0
+unknown bookings: 35, of which saved: 0
+refused although nobody has the seat: 0
+all three users, failed with status 500: 34, took 2.4 to 3.4 s
+all three users, failed with status 502: 1, took 0.4 to 0.4 s
+latest start against the clock: 9 ms
+
+RESULT: valid

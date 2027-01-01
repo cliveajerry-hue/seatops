@@ -1,0 +1,71 @@
+What the cluster logged from 2027-01-01T11:55:53 to 2027-01-01T11:58:28 UTC.
+Commit: 25df81e
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2027-01-01T12:02:30Z
+== database and operator
+11:56:01.213 db-3 could not receive data from WAL stream: SSL error: unexpected eof while reading
+11:56:01.235 db-2 could not receive data from WAL stream: SSL error: unexpected eof while reading
+11:56:01.246 db-3 Refusing to restore future timeline history file
+11:56:01.272 db-2 Refusing to restore future timeline history file
+11:56:01.386 db-3 invalid record length at 0/61815B8: expected at least 24, got 0
+11:56:01.390 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection refused
+11:56:01.416 db-2 invalid record length at 0/61815B8: expected at least 24, got 0
+11:56:01.420 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection refused
+11:56:01.421 db-3 Refusing to restore future timeline history file
+11:56:01.457 db-2 Refusing to restore future timeline history file
+11:56:01.523 db-3 waiting for WAL to become available at 0/61815D0
+11:56:01.560 db-2 waiting for WAL to become available at 0/61815D0
+11:56:02.185 db-3 synchronizing replication slots getting replication slot status from primary: failed to connect to `user=streaming_replica database=postgres`: ADDRESS:5432 (db-rw): dial error: dial tcp ADDRESS:5432: 
+11:56:02.763 db-1 Acquiring primary lease
+11:56:02.775 db-1 Acquired primary lease
+11:56:02.775 db-1 Attempting to acquire leader lease...
+11:56:02.775 db-1 Handing off to the leader-election renewal loop for the lease we already hold
+11:56:02.790 db-1 postmaster started
+11:56:02.796 db-1 Successfully acquired lease
+11:56:02.834 db-1 ending log output to stderr
+11:56:02.834 db-1 listening on IPv4 address "ADDRESS", port 5432
+11:56:02.834 db-1 listening on IPv6 address "::", port 5432
+11:56:02.834 db-1 starting PostgreSQL 17.12 (Debian 17.12-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+11:56:02.843 db-1 listening on Unix socket "/controller/run/.s.PGSQL.5432"
+11:56:02.855 db-1 database system was interrupted; last known up at 2027-01-01 11:53:51 UTC
+11:56:02.965 db-1 database system was not properly shut down; automatic recovery in progress
+11:56:02.980 db-1 redo starts at 0/5000028
+11:56:02.987 db-1 invalid record length at 0/61815B8: expected at least 24, got 0
+11:56:02.987 db-1 redo done at 0/6181588 system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+11:56:02.995 db-1 checkpoint starting: end-of-recovery immediate wait
+11:56:03.009 db-1 the database system is not yet accepting connections
+11:56:03.050 db-1 checkpoint complete: wrote 215 buffers (0.7%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.020 s, sync=0.019 s, total=0.057 s; sync files=99, longest=0.007 s, average=0.001 s; distance=17925 k
+11:56:03.058 db-1 database system is ready to accept connections
+11:56:03.972 cloudnative-pg-6d8845979b-dxz4x Waiting for the Kubelet to refresh the readiness probe
+11:56:07.830 db-3 cannot advance replication slot to 0/4000060, minimum is 0/617F528
+11:56:07.830 db-3 synchronizing replication slots updating replication slot "_cnpg_db_2": ERROR: cannot advance replication slot to 0/4000060, minimum is 0/617F528 (SQLSTATE 55000)
+11:56:11.413 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+11:56:11.445 db-3 Refusing to restore future timeline history file
+11:56:11.533 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+11:56:11.579 db-2 Refusing to restore future timeline history file
+11:56:11.697 db-3 started streaming WAL from primary at 0/6000000 on timeline 1
+11:56:11.708 db-1 standby "db-3" is now a candidate for quorum synchronous standby
+11:56:11.838 db-2 started streaming WAL from primary at 0/6000000 on timeline 1
+11:56:11.845 db-1 standby "db-2" is now a candidate for quorum synchronous standby
+11:58:17.932 db-2 synchronizing replication slots getting replication slot status from primary: failed to connect to `user=streaming_replica database=postgres`: ADDRESS:5432 (db-rw): dial error: timeout: dial tcp ADDRE
+
+== errors that LastSeat logged, per second (one request can log more than one)
+11:56:01 ConnectionRefusedError 3
+11:56:02 ConnectionRefusedError 2
+11:56:03 asyncpg.exceptions.CannotConnectNowError 3
+11:56:03 sqlalchemy.dialects.postgresql.asyncpg.AsyncAdapt_asyncpg_dbapi.OperationalError 3
+11:56:03 sqlalchemy.exc.OperationalError 3
+11:56:04 TimeoutError 1
+11:56:04 asyncio.exceptions.CancelledError 1
+11:56:05 TimeoutError 2
+11:56:05 asyncio.exceptions.CancelledError 2
+11:56:06 TimeoutError 4
+11:56:06 asyncio.exceptions.CancelledError 4
+11:56:07 TimeoutError 4
+11:56:07 asyncio.exceptions.CancelledError 4
+11:56:08 TimeoutError 4
+11:56:08 asyncio.exceptions.CancelledError 4
+11:56:09 TimeoutError 3
+11:56:09 asyncio.exceptions.CancelledError 3
+11:56:10 TimeoutError 2
+11:56:10 asyncio.exceptions.CancelledError 2

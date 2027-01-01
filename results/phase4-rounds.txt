@@ -1,0 +1,41 @@
+Order of the runs, 3 rounds planned, at most 3 repeats.
+Commit: 25df81e
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2027-01-01T07:35:01Z
+round 1: results/phase4-basic-none-1.txt valid
+round 1: results/phase4-basic-app-crash-1.txt valid
+round 1: results/phase4-basic-db-crash-1.txt valid
+round 1: results/phase4-basic-app-node-1.txt valid
+round 1: results/phase4-basic-db-node-1.txt valid
+round 1: results/phase4-hardened-none-1.txt valid
+round 1: results/phase4-hardened-app-crash-1.txt valid
+round 1: results/phase4-hardened-db-crash-1.txt valid
+round 1: results/phase4-hardened-app-node-1.txt valid
+round 1: results/phase4-hardened-db-node-1.txt valid
+round 2: results/phase4-basic-none-2.txt valid
+round 2: results/phase4-basic-app-crash-2.txt BAD RUN
+repeated, 2 repeats left
+round 2: results/phase4-basic-app-crash-3.txt valid
+round 2: results/phase4-basic-db-crash-2.txt valid
+round 2: results/phase4-basic-app-node-2.txt BAD RUN
+repeated, 1 repeats left
+round 2: results/phase4-basic-app-node-3.txt valid
+round 2: results/phase4-basic-db-node-2.txt valid
+round 2: results/phase4-hardened-none-2.txt BAD RUN
+repeated, 0 repeats left
+round 2: results/phase4-hardened-none-3.txt valid
+round 2: results/phase4-hardened-app-crash-2.txt valid
+round 2: results/phase4-hardened-db-crash-2.txt valid
+round 2: results/phase4-hardened-app-node-2.txt valid
+round 2: results/phase4-hardened-db-node-2.txt valid
+round 3: results/phase4-basic-none-3.txt valid
+round 3: results/phase4-basic-app-crash-4.txt valid
+round 3: results/phase4-basic-db-crash-3.txt valid
+round 3: results/phase4-basic-app-node-4.txt valid
+round 3: results/phase4-basic-db-node-3.txt valid
+round 3: results/phase4-hardened-none-4.txt valid
+round 3: results/phase4-hardened-app-crash-3.txt valid
+round 3: results/phase4-hardened-db-crash-3.txt valid
+round 3: results/phase4-hardened-app-node-3.txt valid
+round 3: results/phase4-hardened-db-node-3.txt valid
+ended: 2027-01-01T14:56:10Z

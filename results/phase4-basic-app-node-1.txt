@@ -1,0 +1,92 @@
+Final failure test: app-node in basic, run 1.
+Commit: 25df81e
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2027-01-01T08:05:06Z
+Failures and recovery time: users A and B only. Lost, double and unknown bookings: all three users
+
+== checks before the load
+nodes: 3 Ready and voting in etcd, Traefik and page on all 3
+etcd healthy on: 3 nodes
+setup: basic
+DNS copies ready: 3
+database operators ready: 3
+database copies ready: 1
+standbys with everything the main copy has: 0
+main database on: seatops-1
+app on: seatops-2
+Redis on: seatops-3
+Prometheus and Grafana on: seatops-3 seatops-3
+test data: 0 users, 0 bookings, free seats 1 to 2000, 2000
+Kubernetes controller leader: seatops-1
+database operator leader: seatops-1
+app image already on: 3 nodes
+etcd leader: seatops-1
+CPU credits left: seatops-1 104.96, seatops-2 108.22, seatops-3 109.65
+
+== load
+2 new seats per second for 690 s, users A and B at the same moment, user C 120 s later. New connection each, 45 s timeout
+08:07:16Z first booking
+08:07:41Z memory in MB under load
+seatops-1: used 1531, available 6351, total 7882
+seatops-2: used 1600, available 6281, total 7882
+seatops-3: used 1639, available 6243, total 7882
+08:08:16Z power off of seatops-2 asked for
+WARNING: About to power off the specified VM...
+It will continue to be billed. To deallocate a VM, run: az vm deallocate.
+08:08:26Z Azure says it is off
+08:15:26Z memory in MB with seatops-2 off
+seatops-1: used 1607, available 6274, total 7882
+seatops-3: used 1794, available 6088, total 7882
+seatops-2 is Ready: Unknown
+08:16:26Z power on asked for
+08:16:41Z Azure says it is on
+08:20:47Z load ended
+
+== after the load
+database copies ready: 1
+no open transaction from the app for 65 s
+k6's clock against the laptop's: 39 ms before, 46 ms after
+CPU credits left: seatops-1 114.8, seatops-2 111.0, seatops-3 119.05
+two other websites, asked once a second: 0 of 819 and 0 of 819 failed, both at once 0, 0 in a row
+
+== what the cluster did
+08:07:13Z app ready on: seatops-2
+08:07:13Z main database: db-1, 1 ready, Cluster in healthy state
+08:07:13Z alerts firing: none
+08:07:13Z nodes not ready: none
+08:07:13Z container restarts: none
+08:08:26Z alerts firing: unknown, the Kubernetes API did not answer
+08:08:30Z alerts firing: none
+08:08:45Z alerts firing: NodeDown
+08:09:03Z alerts firing: BookingsFailing NodeDown
+08:09:11Z app ready on: none
+08:09:11Z nodes not ready: seatops-2
+08:14:19Z app ready on: seatops-3
+08:14:45Z alerts firing: NodeDown
+08:17:01Z alerts firing: unknown, the Kubernetes API did not answer
+08:17:05Z nodes not ready: none
+08:17:05Z alerts firing: none
+
+== result
+given to bookings.awk: seconds=690 late=120 failed_at=1798790896777 off_from=1798790906343 off_until=1798791386545
+requests by A and B: 2760
+failed requests: 1395
+confirmed: 725, refused: 725
+seats not sold right the first time: 698 of 1380
+first failure after the command: 2.4 s
+recovery time: 349.0 s
+failed requests after the node was switched on: 0
+user C, 120 s later: 1380 requests, 240 confirmed, 598 refused, 584 failed
+bookings in the database: 965
+lost bookings: 0
+double bookings: 0
+unknown bookings: 1852, of which saved: 0
+refused although nobody has the seat: 0
+all three users, failed with no answer, k6 error 1050: 3, took 45.0 to 45.0 s
+all three users, failed with status 201: 84, took 10.0 to 30.2 s
+all three users, failed with status 409: 43, took 10.3 to 30.2 s
+all three users, failed with status 502: 2, took 0.4 to 0.4 s
+all three users, failed with status 504: 1847, took 30.3 to 37.8 s
+latest start against the clock: 3 ms
+
+RESULT: valid

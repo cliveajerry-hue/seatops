@@ -1,0 +1,101 @@
+Final failure test: db-node in basic, run 2.
+Commit: 25df81e
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2027-01-01T11:02:45Z
+Failures and recovery time: users A and B only. Lost, double and unknown bookings: all three users
+
+== checks before the load
+nodes: 3 Ready and voting in etcd, Traefik and page on all 3
+etcd healthy on: 3 nodes
+setup: basic
+DNS copies ready: 3
+database operators ready: 3
+database copies ready: 1
+standbys with everything the main copy has: 0
+main database on: seatops-1
+app on: seatops-2
+Redis on: seatops-3
+Prometheus and Grafana on: seatops-3 seatops-3
+test data: 0 users, 0 bookings, free seats 1 to 2000, 2000
+Kubernetes controller leader: seatops-1
+database operator leader: seatops-1
+app image already on: 3 nodes
+etcd leader: seatops-1
+CPU credits left: seatops-1 202.79, seatops-2 197.41, seatops-3 218.15
+
+== load
+2 new seats per second for 690 s, users A and B at the same moment, user C 120 s later. New connection each, 45 s timeout
+11:04:52Z first booking
+11:05:17Z memory in MB under load
+seatops-1: used 1572, available 6309, total 7882
+seatops-2: used 1224, available 6658, total 7882
+seatops-3: used 1717, available 6165, total 7882
+11:05:52Z power off of seatops-1 asked for
+WARNING: About to power off the specified VM...
+It will continue to be billed. To deallocate a VM, run: az vm deallocate.
+11:06:01Z Azure says it is off
+11:13:01Z memory in MB with seatops-1 off
+seatops-2: used 1357, available 6524, total 7882
+seatops-3: used 1979, available 5903, total 7882
+seatops-1 is Ready: Unknown
+11:14:01Z power on asked for
+11:14:16Z Azure says it is on
+11:18:23Z load ended
+
+== after the load
+database copies ready: 1
+no open transaction from the app for 65 s
+k6's clock against the laptop's: 39 ms before, 35 ms after
+CPU credits left: seatops-1 207.08, seatops-2 206.49, seatops-3 227.2
+two other websites, asked once a second: 0 of 816 and 0 of 815 failed, both at once 0, 0 in a row
+
+== what the cluster did
+11:04:50Z app ready on: seatops-2
+11:04:50Z main database: db-1, 1 ready, Cluster in healthy state
+11:04:50Z nodes not ready: none
+11:04:50Z container restarts: none
+11:04:50Z alerts firing: none
+11:06:01Z app ready on: unknown, the Kubernetes API did not answer
+11:06:01Z container restarts: unknown, the Kubernetes API did not answer
+11:06:05Z app ready on: seatops-2
+11:06:05Z container restarts: none
+11:06:20Z main database: db-1, 1 ready, Instance Status Extraction Error: HTTP communication issue
+11:06:20Z alerts firing: BookingsFailing NodeDown
+11:07:05Z main database: db-1,  ready, Instance Status Extraction Error: HTTP communication issue
+11:07:05Z nodes not ready: seatops-1
+11:12:07Z main database: db-1,  ready, Waiting for the instances to become active
+11:14:29Z container restarts: unknown, the Kubernetes API did not answer
+11:14:29Z main database: unknown, the Kubernetes API did not answer
+11:14:33Z nodes not ready: unknown, the Kubernetes API did not answer
+11:14:33Z main database: db-1,  ready, Waiting for the instances to become active
+11:14:33Z container restarts: none
+11:14:37Z container restarts: unknown, the Kubernetes API did not answer
+11:14:41Z nodes not ready: seatops-1
+11:14:41Z container restarts: none
+11:14:45Z alerts firing: BookingsFailing
+11:14:45Z nodes not ready: none
+11:15:01Z main database: db-1, 1 ready, Cluster in healthy state
+11:15:31Z alerts firing: none
+
+== result
+given to bookings.awk: seconds=690 late=120 failed_at=1798801552313 off_from=1798801561620 off_until=1798802041772
+requests by A and B: 2760
+failed requests: 2140
+confirmed: 353, refused: 351
+seats not sold right the first time: 1070 of 1380
+first failure after the command: 2.9 s
+recovery time: NOT RECOVERED, not back while the node was off for 8.0 minutes
+failed requests after the node was switched on: 192
+user C, 120 s later: 1380 requests, 239 confirmed, 227 refused, 956 failed
+bookings in the database: 592
+lost bookings: 0
+double bookings: 0
+unknown bookings: 2970, of which saved: 0
+refused although nobody has the seat: 0
+all three users, failed with status 201: 85, took 10.1 to 30.7 s
+all three users, failed with status 409: 41, took 10.1 to 30.7 s
+all three users, failed with status 500: 2887, took 2.3 to 33.5 s
+all three users, failed with status 502: 83, took 0.3 to 11.9 s
+latest start against the clock: 41 ms
+
+RESULT: valid

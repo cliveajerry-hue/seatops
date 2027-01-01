@@ -1,0 +1,72 @@
+Final failure test: app-crash in basic, run 4.
+Commit: 25df81e
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2027-01-01T12:52:34Z
+Failures and recovery time: users A and B only. Lost, double and unknown bookings: all three users
+
+== checks before the load
+nodes: 3 Ready and voting in etcd, Traefik and page on all 3
+etcd healthy on: 3 nodes
+setup: basic
+DNS copies ready: 3
+database operators ready: 3
+database copies ready: 1
+standbys with everything the main copy has: 0
+main database on: seatops-1
+app on: seatops-2
+Redis on: seatops-3
+Prometheus and Grafana on: seatops-3 seatops-3
+test data: 0 users, 0 bookings, free seats 1 to 2000, 2000
+Kubernetes controller leader: seatops-1
+database operator leader: seatops-1
+app image already on: 3 nodes
+etcd leader: seatops-1
+CPU credits left: seatops-1 257.84, seatops-2 255.38, seatops-3 281.81
+
+== load
+2 new seats per second for 240 s, users A and B at the same moment, user C 120 s later. New connection each, 45 s timeout
+12:54:48Z first booking
+12:55:14Z memory in MB under load
+seatops-1: used 1475, available 6406, total 7882
+seatops-2: used 1309, available 6573, total 7882
+seatops-3: used 1704, available 6177, total 7882
+12:55:49Z SIGKILL asked for
+killed the first process of container app on seatops-2, and the kernel ends the others with it
+12:55:52Z restarts and exit code of that container: 1 137
+13:00:50Z load ended
+
+== after the load
+database copies ready: 1
+no open transaction from the app for 65 s
+k6's clock against the laptop's: 29 ms before, -32 ms after
+CPU credits left: seatops-1 262.21, seatops-2 259.68, seatops-3 286.31
+two other websites, asked once a second: 0 of 366 and 0 of 366 failed, both at once 0, 0 in a row
+
+== what the cluster did
+12:54:46Z main database: db-1, 1 ready, Cluster in healthy state
+12:54:46Z nodes not ready: none
+12:54:46Z app ready on: seatops-2
+12:54:46Z container restarts: none
+12:54:46Z alerts firing: none
+12:55:54Z app ready on: none
+12:55:54Z container restarts: app-5d767c4447-dw2h2=1
+12:56:02Z app ready on: seatops-2
+
+== result
+given to bookings.awk: seconds=240 late=120 failed_at=1798808149140
+requests by A and B: 960
+failed requests: 3
+confirmed: 479, refused: 478
+seats not sold right the first time: 2 of 480
+first failure after the command: 1.3 s
+recovery time: 1.5 s
+user C, 120 s later: 480 requests, 1 confirmed, 479 refused, 0 failed
+bookings in the database: 480
+lost bookings: 0
+double bookings: 0
+unknown bookings: 3, of which saved: 0
+refused although nobody has the seat: 0
+all three users, failed with status 502: 3, took 0.3 to 1.4 s
+latest start against the clock: 2 ms
+
+RESULT: valid

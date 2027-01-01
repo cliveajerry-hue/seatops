@@ -1,0 +1,8 @@
+What the cluster logged from 2027-01-01T08:54:42 to 2027-01-01T08:57:17 UTC.
+Commit: 25df81e
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2027-01-01T09:01:18Z
+== database and operator
+08:54:49.706 db-1 could not receive data from client: Connection reset by peer
+
+== errors that LastSeat logged, per second (one request can log more than one)

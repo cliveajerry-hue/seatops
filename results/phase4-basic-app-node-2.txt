@@ -1,0 +1,102 @@
+Final failure test: app-node in basic, run 2.
+Commit: 25df81e
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2027-01-01T10:28:43Z
+Failures and recovery time: users A and B only. Lost, double and unknown bookings: all three users
+
+== checks before the load
+nodes: 3 Ready and voting in etcd, Traefik and page on all 3
+etcd healthy on: 3 nodes
+setup: basic
+DNS copies ready: 3
+database operators ready: 3
+database copies ready: 1
+standbys with everything the main copy has: 0
+main database on: seatops-1
+app on: seatops-2
+Redis on: seatops-3
+Prometheus and Grafana on: seatops-3 seatops-3
+test data: 0 users, 0 bookings, free seats 1 to 2000, 2000
+Kubernetes controller leader: seatops-1
+database operator leader: seatops-1
+app image already on: 3 nodes
+etcd leader: seatops-1
+CPU credits left: seatops-1 181.72, seatops-2 185.73, seatops-3 196.86
+
+== load
+2 new seats per second for 690 s, users A and B at the same moment, user C 120 s later. New connection each, 45 s timeout
+10:30:46Z first booking
+10:31:11Z memory in MB under load
+seatops-1: used 1466, available 6415, total 7882
+seatops-2: used 1448, available 6433, total 7882
+seatops-3: used 1731, available 6151, total 7882
+10:31:46Z power off of seatops-2 asked for
+WARNING: About to power off the specified VM...
+It will continue to be billed. To deallocate a VM, run: az vm deallocate.
+10:31:56Z Azure says it is off
+10:38:56Z memory in MB with seatops-2 off
+seatops-1: used 1565, available 6316, total 7882
+seatops-3: used 1825, available 6057, total 7882
+seatops-2 is Ready: Unknown
+10:39:56Z power on asked for
+10:40:10Z Azure says it is on
+10:44:17Z load ended
+
+== after the load
+database copies ready: 1
+no open transaction from the app for 65 s
+k6's clock against the laptop's: 28 ms before, 36 ms after
+CPU credits left: seatops-1 191.06, seatops-2 190.11, seatops-3 206.25
+two other websites, asked once a second: 31 of 816 and 31 of 816 failed, both at once 31, 31 in a row
+BAD RUN: the laptop was offline, or the online check did not run
+
+== what the cluster did
+10:30:43Z main database: db-1, 1 ready, Cluster in healthy state
+10:30:44Z nodes not ready: none
+10:30:44Z container restarts: none
+10:30:44Z app ready on: seatops-2
+10:30:44Z alerts firing: none
+10:31:55Z nodes not ready: unknown, the Kubernetes API did not answer
+10:31:59Z nodes not ready: none
+10:32:14Z alerts firing: NodeDown
+10:32:36Z app ready on: none
+10:32:36Z nodes not ready: seatops-2
+10:32:40Z alerts firing: BookingsFailing NodeDown
+10:37:41Z app ready on: seatops-3
+10:37:52Z nodes not ready: unknown, the Kubernetes API did not answer
+10:37:52Z app ready on: unknown, the Kubernetes API did not answer
+10:37:52Z container restarts: unknown, the Kubernetes API did not answer
+10:37:52Z main database: unknown, the Kubernetes API did not answer
+10:37:53Z alerts firing: unknown, the Kubernetes API did not answer
+10:38:22Z nodes not ready: seatops-2
+10:38:22Z main database: db-1, 1 ready, Cluster in healthy state
+10:38:22Z app ready on: seatops-3
+10:38:22Z container restarts: none
+10:38:22Z alerts firing: NodeDown
+10:40:27Z alerts firing: unknown, the Kubernetes API did not answer
+10:40:31Z nodes not ready: none
+10:40:31Z alerts firing: NodeDown
+10:40:35Z alerts firing: none
+
+== result
+given to bookings.awk: seconds=690 late=120 failed_at=1798799506345 off_from=1798799516657 off_until=1798799996851
+requests by A and B: 2760
+failed requests: 1366
+confirmed: 740, refused: 740
+seats not sold right the first time: 683 of 1380
+first failure after the command: 2.8 s
+recovery time: 341.5 s
+failed requests after the node was switched on: 0
+user C, 120 s later: 1380 requests, 240 confirmed, 614 refused, 569 failed
+bookings in the database: 980
+lost bookings: 0
+double bookings: 0
+unknown bookings: 1806, of which saved: 0
+refused although nobody has the seat: 0
+all three users, failed with no answer, k6 error 1050: 4, took 45.0 to 45.0 s
+all three users, failed with status 201: 86, took 10.3 to 30.4 s
+all three users, failed with status 409: 43, took 10.3 to 30.5 s
+all three users, failed with status 504: 1802, took 30.3 to 42.1 s
+latest start against the clock: 2 ms
+
+RESULT: BAD RUN
