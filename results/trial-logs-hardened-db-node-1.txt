@@ -1,0 +1,328 @@
+What the cluster logged from 2027-01-01T07:19:42 to 2027-01-01T07:22:17 UTC.
+Commit: 3a55b2b
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2027-01-01T07:27:22Z
+== database and operator
+07:19:53.926 db-2 readiness probe using cached cluster definition due to API server connectivity issue
+07:19:54.682 db-2 terminating walreceiver due to timeout
+07:19:54.685 db-3 terminating walreceiver due to timeout
+07:19:54.716 db-3 Refusing to restore future timeline history file
+07:19:54.720 db-2 Refusing to restore future timeline history file
+07:19:54.850 db-3 invalid record length at 0/61725E8: expected at least 24, got 0
+07:19:54.861 db-2 invalid record length at 0/61725E8: expected at least 24, got 0
+07:19:55.308 cloudnative-pg-6d8845979b-7kqxj Error retrieving lease lock Get "https://ADDRESS:443/apis/coordination.k8s.io/v1/namespaces/cnpg-system/leases/db9c8771.cnpg.io?timeout=5s": context deadline exceeded (Client.Timeout exceeded while aw
+07:19:55.521 cloudnative-pg-6d8845979b-rrvv9 Error retrieving lease lock Get "https://ADDRESS:443/apis/coordination.k8s.io/v1/namespaces/cnpg-system/leases/db9c8771.cnpg.io?timeout=5s": net/http: request canceled (Client.Timeout exceeded while a
+07:19:59.895 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:19:59.927 db-3 Refusing to restore future timeline history file
+07:19:59.930 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:19:59.971 db-2 Refusing to restore future timeline history file
+07:20:05.205 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:05.243 db-3 Refusing to restore future timeline history file
+07:20:05.244 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:05.277 db-2 Refusing to restore future timeline history file
+07:20:10.519 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:10.552 db-3 Refusing to restore future timeline history file
+07:20:10.555 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:10.594 db-2 Refusing to restore future timeline history file
+07:20:14.037 cloudnative-pg-6d8845979b-rrvv9 Successfully acquired lease
+07:20:15.831 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:15.860 db-3 Refusing to restore future timeline history file
+07:20:15.866 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:15.909 db-2 Refusing to restore future timeline history file
+07:20:16.465 cloudnative-pg-6d8845979b-rrvv9 Primary pod is Ready but /pg/status is failing, short-circuiting reconcile Get "https://ADDRESS:8000/pg/status": dial tcp ADDRESS:8000: i/o timeout
+07:20:21.144 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:21.173 db-3 Refusing to restore future timeline history file
+07:20:21.180 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:21.220 db-2 Refusing to restore future timeline history file
+07:20:26.454 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:26.484 db-3 Refusing to restore future timeline history file
+07:20:26.492 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:26.526 db-2 Refusing to restore future timeline history file
+07:20:30.775 cloudnative-pg-6d8845979b-rrvv9 Primary pod is Ready but /pg/status is failing, short-circuiting reconcile Get "https://ADDRESS:8000/pg/status": dial tcp ADDRESS:8000: i/o timeout
+07:20:31.765 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:31.797 db-3 Refusing to restore future timeline history file
+07:20:31.803 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:31.847 db-2 Refusing to restore future timeline history file
+07:20:37.077 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:37.109 db-3 Refusing to restore future timeline history file
+07:20:37.115 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:37.151 db-2 Refusing to restore future timeline history file
+07:20:42.389 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:42.425 db-3 Refusing to restore future timeline history file
+07:20:42.427 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:42.464 db-2 Refusing to restore future timeline history file
+07:20:42.912 cloudnative-pg-6d8845979b-rrvv9 Primary pod is Ready but /pg/status is failing, short-circuiting reconcile Get "https://ADDRESS:8000/pg/status": dial tcp ADDRESS:8000: i/o timeout
+07:20:47.704 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:47.735 db-3 Refusing to restore future timeline history file
+07:20:47.741 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:47.785 db-2 Refusing to restore future timeline history file
+07:20:53.013 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:53.047 db-3 Refusing to restore future timeline history file
+07:20:53.053 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:53.107 db-2 Refusing to restore future timeline history file
+07:20:55.034 cloudnative-pg-6d8845979b-rrvv9 Primary pod is Ready but /pg/status is failing, short-circuiting reconcile Get "https://ADDRESS:8000/pg/status": dial tcp ADDRESS:8000: i/o timeout
+07:20:58.325 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:58.357 db-3 Refusing to restore future timeline history file
+07:20:58.365 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:20:58.400 db-2 Refusing to restore future timeline history file
+07:21:03.640 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:21:03.669 db-3 Refusing to restore future timeline history file
+07:21:03.676 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:21:03.714 db-2 Refusing to restore future timeline history file
+07:21:05.385 cloudnative-pg-6d8845979b-rrvv9 Current primary isn't healthy, initiating a failover
+07:21:05.385 cloudnative-pg-6d8845979b-rrvv9 Quorum check algorithm results
+07:21:05.441 cloudnative-pg-6d8845979b-rrvv9 Setting primary label to unhealthy in the old primary during failover
+07:21:05.475 cloudnative-pg-6d8845979b-rrvv9 Quorum check algorithm results
+07:21:05.697 cloudnative-pg-6d8845979b-rrvv9 There is a switchover or a failover in progress, waiting for the operation to complete
+07:21:05.737 db-2 Acquiring primary lease
+07:21:06.789 cloudnative-pg-6d8845979b-rrvv9 There is a switchover or a failover in progress, waiting for the operation to complete
+07:21:08.822 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:21:08.852 db-3 Refusing to restore future timeline history file
+07:21:08.924 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:21:08.941 cloudnative-pg-6d8845979b-rrvv9 There is a switchover or a failover in progress, waiting for the operation to complete
+07:21:14.134 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:21:14.165 db-3 Refusing to restore future timeline history file
+07:21:14.234 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:21:14.363 cloudnative-pg-6d8845979b-rrvv9 There is a switchover or a failover in progress, waiting for the operation to complete
+07:21:19.445 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:21:19.478 db-3 Refusing to restore future timeline history file
+07:21:19.546 db-2 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:21:19.712 cloudnative-pg-6d8845979b-rrvv9 There is a switchover or a failover in progress, waiting for the operation to complete
+07:21:21.799 db-2 Acquired primary lease
+07:21:21.800 db-2 Attempting to acquire leader lease...
+07:21:21.800 db-2 Handing off to the leader-election renewal loop for the lease we already hold
+07:21:21.812 db-2 The previous primary did not leave a final position on the primary lease, proceeding with the promotion, at least 0 bytes of WAL may not be on this replica
+07:21:21.827 db-2 Successfully acquired lease
+07:21:21.841 db-2 received promote request
+07:21:21.843 db-2 terminating walreceiver process due to administrator command
+07:21:21.900 cloudnative-pg-6d8845979b-rrvv9 There is a switchover or a failover in progress, waiting for the operation to complete
+07:21:22.008 db-2 waiting for WAL to become available at 0/6172600
+07:21:22.151 db-2 last completed transaction was at log time 2027-01-01 07:19:49.552105+00
+07:21:22.151 db-2 redo done at 0/61725C0 system usage: CPU: user: 0.01 s, system: 0.02 s, elapsed: 202.37 s
+07:21:22.437 db-2 selected new timeline ID: 2
+07:21:22.725 db-2 archive recovery complete
+07:21:22.737 db-2 checkpoint starting: force
+07:21:22.743 db-2 database system is ready to accept connections
+07:21:22.805 db-2 failed to run wal-archive command switchover in progress, refusing archiving
+07:21:22.816 db-2 checkpoint complete: wrote 207 buffers (0.6%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.019 s, sync=0.025 s, total=0.078 s; sync files=98, longest=0.007 s, average=0.001 s; distance=50633 k
+07:21:22.816 db-2 checkpoint starting: immediate force wait
+07:21:22.853 db-2 archive command failed with exit code 1
+07:21:22.859 db-2 checkpoint complete: wrote 0 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.042 s; sync files=0, longest=0.000 s, average=0.000 s; distance=0 kB, esti
+07:21:22.946 cloudnative-pg-6d8845979b-rrvv9 There is a switchover or a failover in progress, waiting for the operation to complete
+07:21:23.013 db-2 checkpoint starting: immediate force wait
+07:21:23.042 db-2 checkpoint complete: wrote 0 buffers (0.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.001 s, sync=0.001 s, total=0.029 s; sync files=0, longest=0.000 s, average=0.000 s; distance=0 kB, esti
+07:21:24.758 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:21:24.789 db-3 Refusing to restore future timeline history file
+07:21:30.070 db-3 could not connect to the primary server: connection to server at "db-rw" (ADDRESS), port 5432 failed: Connection timed out
+07:21:30.377 db-3 fetching timeline history file for timeline 2 from primary server
+07:21:30.394 db-3 started streaming WAL from primary at 0/6000000 on timeline 1
+07:21:30.402 db-2 standby "db-3" is now a candidate for quorum synchronous standby
+07:21:30.404 db-3 replication terminated by primary server
+07:21:30.572 db-3 Refusing to restore future timeline history file
+07:21:30.817 db-3 new target timeline is 2
+07:21:31.092 db-3 restarted WAL streaming at 0/6000000 on timeline 2
+07:21:31.206 db-2 standby "db-3" is now a candidate for quorum synchronous standby
+07:22:15.099 db-2 synchronizing replication slots getting replication slot status from primary: failed to connect to `user=streaming_replica database=postgres`: ADDRESS:5432 (db-rw): dial error: timeout: dial tcp ADDRE
+07:22:15.124 db-2 synchronizing replication slots updating replication slot "_cnpg_db_3": ERROR: replication slot "_cnpg_db_3" is active for PID 1125 (SQLSTATE 55006)
+07:22:15.125 db-2 replication slot "_cnpg_db_3" is active for PID 1125
+07:22:15.150 db-2 synchronizing replication slots updating replication slot "_cnpg_db_3": ERROR: replication slot "_cnpg_db_3" is active for PID 1125 (SQLSTATE 55006)
+07:22:15.177 db-2 replication slot "_cnpg_db_3" is active for PID 1125
+07:22:15.177 db-2 synchronizing replication slots updating replication slot "_cnpg_db_3": ERROR: replication slot "_cnpg_db_3" is active for PID 1125 (SQLSTATE 55006)
+07:22:15.209 db-2 replication slot "_cnpg_db_3" is active for PID 1125
+07:22:15.209 db-2 synchronizing replication slots updating replication slot "_cnpg_db_3": ERROR: replication slot "_cnpg_db_3" is active for PID 1125 (SQLSTATE 55006)
+07:22:15.237 db-2 replication slot "_cnpg_db_3" is active for PID 1125
+07:22:15.237 db-2 synchronizing replication slots updating replication slot "_cnpg_db_3": ERROR: replication slot "_cnpg_db_3" is active for PID 1125 (SQLSTATE 55006)
+07:22:15.264 db-2 replication slot "_cnpg_db_3" is active for PID 1125
+07:22:15.264 db-2 synchronizing replication slots updating replication slot "_cnpg_db_3": ERROR: replication slot "_cnpg_db_3" is active for PID 1125 (SQLSTATE 55006)
+
+== errors that LastSeat logged, per second (one request can log more than one)
+07:19:57 TimeoutError 2
+07:19:58 TimeoutError 3
+07:19:59 TimeoutError 4
+07:19:59 asyncio.exceptions.CancelledError 1
+07:20:00 TimeoutError 4
+07:20:00 asyncio.exceptions.CancelledError 2
+07:20:01 TimeoutError 4
+07:20:01 asyncio.exceptions.CancelledError 1
+07:20:02 TimeoutError 6
+07:20:02 asyncio.exceptions.CancelledError 4
+07:20:03 TimeoutError 6
+07:20:03 asyncio.exceptions.CancelledError 3
+07:20:04 TimeoutError 7
+07:20:04 asyncio.exceptions.CancelledError 5
+07:20:05 TimeoutError 8
+07:20:05 asyncio.exceptions.CancelledError 8
+07:20:06 TimeoutError 10
+07:20:06 asyncio.exceptions.CancelledError 10
+07:20:07 TimeoutError 8
+07:20:07 asyncio.exceptions.CancelledError 8
+07:20:08 TimeoutError 4
+07:20:08 asyncio.exceptions.CancelledError 4
+07:20:09 TimeoutError 3
+07:20:09 asyncio.exceptions.CancelledError 3
+07:20:10 TimeoutError 4
+07:20:10 asyncio.exceptions.CancelledError 4
+07:20:11 TimeoutError 4
+07:20:11 asyncio.exceptions.CancelledError 4
+07:20:12 TimeoutError 3
+07:20:12 asyncio.exceptions.CancelledError 3
+07:20:13 TimeoutError 3
+07:20:13 asyncio.exceptions.CancelledError 3
+07:20:14 TimeoutError 3
+07:20:14 asyncio.exceptions.CancelledError 3
+07:20:15 TimeoutError 4
+07:20:15 asyncio.exceptions.CancelledError 4
+07:20:16 TimeoutError 3
+07:20:16 asyncio.exceptions.CancelledError 3
+07:20:17 TimeoutError 5
+07:20:17 asyncio.exceptions.CancelledError 5
+07:20:18 TimeoutError 4
+07:20:18 asyncio.exceptions.CancelledError 4
+07:20:19 TimeoutError 3
+07:20:19 asyncio.exceptions.CancelledError 3
+07:20:20 TimeoutError 5
+07:20:20 asyncio.exceptions.CancelledError 5
+07:20:21 TimeoutError 5
+07:20:21 asyncio.exceptions.CancelledError 5
+07:20:22 TimeoutError 4
+07:20:22 asyncio.exceptions.CancelledError 4
+07:20:23 TimeoutError 4
+07:20:23 asyncio.exceptions.CancelledError 4
+07:20:24 TimeoutError 4
+07:20:24 asyncio.exceptions.CancelledError 4
+07:20:25 TimeoutError 6
+07:20:25 asyncio.exceptions.CancelledError 6
+07:20:26 TimeoutError 4
+07:20:26 asyncio.exceptions.CancelledError 4
+07:20:27 TimeoutError 6
+07:20:27 asyncio.exceptions.CancelledError 6
+07:20:28 TimeoutError 4
+07:20:28 asyncio.exceptions.CancelledError 4
+07:20:29 TimeoutError 6
+07:20:29 asyncio.exceptions.CancelledError 6
+07:20:30 TimeoutError 4
+07:20:30 asyncio.exceptions.CancelledError 4
+07:20:31 TimeoutError 6
+07:20:31 asyncio.exceptions.CancelledError 6
+07:20:32 TimeoutError 5
+07:20:32 asyncio.exceptions.CancelledError 5
+07:20:33 TimeoutError 6
+07:20:33 asyncio.exceptions.CancelledError 6
+07:20:34 TimeoutError 4
+07:20:34 asyncio.exceptions.CancelledError 4
+07:20:35 TimeoutError 6
+07:20:35 asyncio.exceptions.CancelledError 6
+07:20:36 TimeoutError 4
+07:20:36 asyncio.exceptions.CancelledError 4
+07:20:37 TimeoutError 6
+07:20:37 asyncio.exceptions.CancelledError 6
+07:20:38 TimeoutError 4
+07:20:38 asyncio.exceptions.CancelledError 4
+07:20:39 TimeoutError 6
+07:20:39 asyncio.exceptions.CancelledError 6
+07:20:40 TimeoutError 4
+07:20:40 asyncio.exceptions.CancelledError 4
+07:20:41 TimeoutError 8
+07:20:41 asyncio.exceptions.CancelledError 8
+07:20:42 TimeoutError 4
+07:20:42 asyncio.exceptions.CancelledError 4
+07:20:43 TimeoutError 6
+07:20:43 asyncio.exceptions.CancelledError 6
+07:20:44 TimeoutError 5
+07:20:44 asyncio.exceptions.CancelledError 5
+07:20:45 TimeoutError 7
+07:20:45 asyncio.exceptions.CancelledError 7
+07:20:46 TimeoutError 4
+07:20:46 asyncio.exceptions.CancelledError 4
+07:20:47 TimeoutError 9
+07:20:47 asyncio.exceptions.CancelledError 9
+07:20:48 TimeoutError 7
+07:20:48 asyncio.exceptions.CancelledError 7
+07:20:49 TimeoutError 5
+07:20:49 asyncio.exceptions.CancelledError 5
+07:20:50 TimeoutError 5
+07:20:50 asyncio.exceptions.CancelledError 5
+07:20:51 TimeoutError 5
+07:20:51 asyncio.exceptions.CancelledError 5
+07:20:52 TimeoutError 5
+07:20:52 asyncio.exceptions.CancelledError 5
+07:20:53 TimeoutError 5
+07:20:53 asyncio.exceptions.CancelledError 5
+07:20:54 TimeoutError 4
+07:20:54 asyncio.exceptions.CancelledError 4
+07:20:55 TimeoutError 7
+07:20:55 asyncio.exceptions.CancelledError 7
+07:20:56 TimeoutError 5
+07:20:56 asyncio.exceptions.CancelledError 5
+07:20:57 TimeoutError 6
+07:20:57 asyncio.exceptions.CancelledError 6
+07:20:58 TimeoutError 6
+07:20:58 asyncio.exceptions.CancelledError 6
+07:20:59 TimeoutError 6
+07:20:59 asyncio.exceptions.CancelledError 6
+07:21:00 TimeoutError 4
+07:21:00 asyncio.exceptions.CancelledError 4
+07:21:01 TimeoutError 6
+07:21:01 asyncio.exceptions.CancelledError 6
+07:21:02 TimeoutError 6
+07:21:02 asyncio.exceptions.CancelledError 6
+07:21:03 TimeoutError 5
+07:21:03 asyncio.exceptions.CancelledError 5
+07:21:04 TimeoutError 6
+07:21:04 asyncio.exceptions.CancelledError 6
+07:21:05 TimeoutError 4
+07:21:05 asyncio.exceptions.CancelledError 4
+07:21:06 TimeoutError 6
+07:21:06 asyncio.exceptions.CancelledError 6
+07:21:07 TimeoutError 5
+07:21:07 asyncio.exceptions.CancelledError 5
+07:21:08 TimeoutError 5
+07:21:08 asyncio.exceptions.CancelledError 5
+07:21:09 TimeoutError 5
+07:21:09 asyncio.exceptions.CancelledError 5
+07:21:10 TimeoutError 5
+07:21:10 asyncio.exceptions.CancelledError 5
+07:21:11 TimeoutError 8
+07:21:11 asyncio.exceptions.CancelledError 8
+07:21:12 TimeoutError 3
+07:21:12 asyncio.exceptions.CancelledError 3
+07:21:13 TimeoutError 7
+07:21:13 asyncio.exceptions.CancelledError 7
+07:21:14 TimeoutError 3
+07:21:14 asyncio.exceptions.CancelledError 3
+07:21:15 TimeoutError 7
+07:21:15 asyncio.exceptions.CancelledError 7
+07:21:16 TimeoutError 3
+07:21:16 asyncio.exceptions.CancelledError 3
+07:21:17 TimeoutError 8
+07:21:17 asyncio.exceptions.CancelledError 8
+07:21:18 TimeoutError 4
+07:21:18 asyncio.exceptions.CancelledError 4
+07:21:19 TimeoutError 9
+07:21:19 asyncio.exceptions.CancelledError 9
+07:21:20 TimeoutError 5
+07:21:20 asyncio.exceptions.CancelledError 5
+07:21:21 TimeoutError 5
+07:21:21 asyncio.exceptions.CancelledError 5
+07:21:22 TimeoutError 5
+07:21:22 asyncio.exceptions.CancelledError 5
+07:21:23 TimeoutError 4
+07:21:23 asyncio.exceptions.CancelledError 4
+07:21:24 TimeoutError 6
+07:21:24 asyncio.exceptions.CancelledError 6
+07:21:25 TimeoutError 4
+07:21:25 asyncio.exceptions.CancelledError 4
+07:21:26 TimeoutError 6
+07:21:26 asyncio.exceptions.CancelledError 6
+07:21:27 TimeoutError 5
+07:21:27 asyncio.exceptions.CancelledError 5
+07:21:28 TimeoutError 8
+07:21:28 asyncio.exceptions.CancelledError 8
+07:21:29 TimeoutError 6
+07:21:29 asyncio.exceptions.CancelledError 6
+07:21:30 TimeoutError 4
+07:21:30 asyncio.exceptions.CancelledError 4
+07:21:31 TimeoutError 1
+07:21:31 asyncio.exceptions.CancelledError 1
+07:21:32 TimeoutError 1
+07:21:32 asyncio.exceptions.CancelledError 1

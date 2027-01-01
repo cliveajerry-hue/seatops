@@ -1,0 +1,64 @@
+Short trial of the scripts, not a result: none in basic, run 1.
+Commit: 3a55b2b
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2027-01-01T06:50:29Z
+Failures and recovery time: users A and B only. Lost, double and unknown bookings: all three users
+
+== checks before the load
+nodes: 3 Ready and voting in etcd, Traefik and page on all 3
+etcd healthy on: 3 nodes
+setup: basic
+DNS copies ready: 3
+database operators ready: 3
+database copies ready: 1
+standbys with everything the main copy has: 0
+main database on: seatops-1
+app on: seatops-2
+Redis on: seatops-3
+Prometheus and Grafana on: seatops-3 seatops-3
+test data: 0 users, 0 bookings, free seats 1 to 2000, 2000
+Kubernetes controller leader: seatops-1
+database operator leader: seatops-1
+app image already on: 3 nodes
+etcd leader: seatops-1
+CPU credits left: seatops-1 62.73, seatops-2 63.41, seatops-3 62.97
+
+== load
+2 new seats per second for 120 s, users A and B at the same moment, user C 60 s later. New connection each, 45 s timeout
+06:52:36Z first booking
+06:53:01Z memory in MB under load
+seatops-1: used 1688, available 6193, total 7882
+seatops-2: used 1478, available 6404, total 7882
+seatops-3: used 1565, available 6317, total 7882
+06:55:38Z load ended
+
+== after the load
+database copies ready: 1
+no open transaction from the app for 65 s
+k6's clock against the laptop's: 25 ms before, 30 ms after
+CPU credits left: seatops-1 65.67, seatops-2 65.8, seatops-3 66.15
+two other websites, asked once a second: 0 of 186 and 0 of 186 failed, both at once 0, 0 in a row
+
+== what the cluster did
+06:52:34Z alerts firing: none
+06:52:34Z app ready on: seatops-2
+06:52:34Z container restarts: none
+06:52:34Z nodes not ready: none
+06:52:34Z main database: db-1, 1 ready, Cluster in healthy state
+
+== result
+given to bookings.awk: seconds=120 late=60 none=1
+requests by A and B: 480
+failed requests: 0
+confirmed: 240, refused: 240
+seats not sold right the first time: 0 of 240
+recovery time: not needed, nothing failed
+user C, 60 s later: 240 requests, 0 confirmed, 240 refused, 0 failed
+bookings in the database: 240
+lost bookings: 0
+double bookings: 0
+unknown bookings: 0, of which saved: 0
+refused although nobody has the seat: 0
+latest start against the clock: 2 ms
+
+RESULT: valid

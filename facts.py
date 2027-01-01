@@ -86,7 +86,7 @@ def plain(data):
 
 
 def cell(numbers, unit=""):
-    show = lambda n: "not back" if n == "not back" else f"{n:g}{unit}"
+    show = lambda n: "not back" if n == "not back" else f"{n:.1f}{unit}" if unit else f"{n:g}"
     if numbers["low"] == numbers["high"]:
         return show(numbers["median"])
     return f"{show(numbers['median'])} ({show(numbers['low'])} to {show(numbers['high'])})"

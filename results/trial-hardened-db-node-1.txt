@@ -1,0 +1,96 @@
+Short trial of the scripts, not a result: db-node in hardened, run 1.
+Commit: 3a55b2b
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2027-01-01T07:16:30Z
+Failures and recovery time: users A and B only. Lost, double and unknown bookings: all three users
+
+== checks before the load
+nodes: 3 Ready and voting in etcd, Traefik and page on all 3
+etcd healthy on: 3 nodes
+setup: hardened
+DNS copies ready: 3
+database operators ready: 3
+database copies ready: 3
+standbys with everything the main copy has: 2
+main database on: seatops-1
+app on: seatops-1 seatops-2 seatops-3
+Redis on: seatops-3
+Prometheus and Grafana on: seatops-3 seatops-3
+test data: 0 users, 0 bookings, free seats 1 to 2000, 2000
+Kubernetes controller leader: seatops-1
+database operator leader: seatops-1
+app image already on: 3 nodes
+etcd leader: seatops-1
+CPU credits left: seatops-1 77.21, seatops-2 79.62, seatops-3 79.74
+
+== load
+2 new seats per second for 330 s, users A and B at the same moment, user C 60 s later. New connection each, 45 s timeout
+07:19:17Z first booking
+07:19:42Z memory in MB under load
+seatops-1: used 1623, available 6258, total 7882
+seatops-2: used 1632, available 6249, total 7882
+seatops-3: used 1763, available 6118, total 7882
+07:19:47Z power off of seatops-1 asked for
+WARNING: About to power off the specified VM...
+It will continue to be billed. To deallocate a VM, run: az vm deallocate.
+07:19:56Z Azure says it is off
+07:21:57Z memory in MB with seatops-1 off
+seatops-2: used 1705, available 6176, total 7882
+seatops-3: used 1881, available 6001, total 7882
+seatops-1 is Ready: Unknown
+07:22:57Z power on asked for
+07:23:11Z Azure says it is on
+07:25:48Z load ended
+
+== after the load
+database copies ready: 3
+no open transaction from the app for 65 s
+k6's clock against the laptop's: 45 ms before, 49 ms after
+CPU credits left: seatops-1 79.79, seatops-2 83.21, seatops-3 84.01
+two other websites, asked once a second: 0 of 396 and 0 of 396 failed, both at once 0, 0 in a row
+
+== what the cluster did
+07:19:15Z main database: db-1, 3 ready, Cluster in healthy state
+07:19:15Z nodes not ready: none
+07:19:15Z alerts firing: none
+07:19:15Z container restarts: none
+07:19:15Z app ready on: seatops-1 seatops-2 seatops-3
+07:19:54Z nodes not ready: unknown, the Kubernetes API did not answer
+07:20:01Z nodes not ready: none
+07:20:16Z alerts firing: BookingsFailing NodeDown
+07:21:07Z main database: db-1, 2 ready, Failing over
+07:21:07Z nodes not ready: seatops-1
+07:21:07Z app ready on: seatops-2 seatops-3
+07:21:23Z main database: db-2, 2 ready, Failing over
+07:22:05Z alerts firing: NodeDown
+07:23:31Z alerts firing: none
+07:23:31Z nodes not ready: none
+07:23:31Z main database: db-2, 2 ready, Waiting for the instances to become active
+07:23:35Z container restarts: app-5d767c4447-mpfb9=1 db-1=1
+07:23:47Z app ready on: seatops-1 seatops-2 seatops-3
+07:23:51Z main database: db-2, 3 ready, Cluster in healthy state
+db-1 on seatops-1 restarted. What it logged before that:
+  07:17:38 database system is ready to accept connections
+  07:18:08 readiness probe using cached cluster definition due to API server connectivity issue
+
+== result
+given to bookings.awk: seconds=330 late=60 failed_at=1798787987877 off_from=1798787996843 off_until=1798788177023
+requests by A and B: 1320
+failed requests: 395
+confirmed: 463, refused: 462
+seats not sold right the first time: 198 of 660
+first failure after the command: 1.8 s
+recovery time: 100.5 s
+failed requests after the node was switched on: 0
+user C, 60 s later: 660 requests, 118 confirmed, 398 refused, 144 failed
+bookings in the database: 581
+lost bookings: 0
+double bookings: 0
+unknown bookings: 539, of which saved: 0
+refused although nobody has the seat: 0
+all three users, failed with no answer, k6 error 1050: 1, took 45.0 to 45.0 s
+all three users, failed with status 500: 487, took 0.4 to 13.4 s
+all three users, failed with status 502: 51, took 0.3 to 1.1 s
+latest start against the clock: 2 ms
+
+RESULT: valid

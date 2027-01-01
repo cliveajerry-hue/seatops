@@ -1,0 +1,9 @@
+Order of the runs, 1 rounds planned, at most 0 repeats.
+Commit: 3a55b2b
+Setup: 3 x Standard_B2as_v2 in belgiumcentral, Ubuntu image 24.04.202612220, k3s v1.37.4+k3s1
+Started: 2027-01-01T06:50:27Z
+round 1: results/trial-basic-none-1.txt valid
+round 1: results/trial-basic-db-node-1.txt valid
+round 1: results/trial-hardened-none-1.txt valid
+round 1: results/trial-hardened-db-node-1.txt valid
+ended: 2027-01-01T07:27:53Z
