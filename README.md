@@ -1,6 +1,6 @@
 # SeatOps
 
-SeatOps runs a seat booking API on a small Kubernetes cluster in Azure, breaks parts of the cluster on purpose while people book seats, and measures what goes wrong.
+SeatOps runs a seat booking API on a small Kubernetes cluster in Azure, breaks parts of the cluster on purpose while simulated users book seats, and measures what goes wrong.
 
 It compares two setups of the same app. **Basic** has one copy of the app and one copy of the database. **Hardened** has 3 of each, with automatic failover. The question is simple: what do the extra copies buy, and what do they not buy?
 
@@ -158,7 +158,7 @@ git clone https://github.com/cliveajerry-hue/seatops.git && cd seatops
 ./failure_test.sh hardened none db-node            # optional, about 30 minutes
 ./seatops.sh down                                  # asks for a yes, then destroys it
 ./seatops.sh status                                # shows what is still there and what it costs
-az group delete -n seatops-state-rg                # optional, removes the Terraform state too. Only after down
+az group delete -n seatops-state-rg                # optional and only after down. Removes the Terraform state, and everything else in that group
 ```
 
 The cluster costs money until `down` is finished, and nothing stops it for you. The optional test writes new files into `results/`. Delete them before you run `facts_test.py`, because it expects exactly my runs. If Azure no longer offers the pinned Ubuntu image, `plan` says so. Then change `version` in [terraform/main.tf](terraform/main.tf).
@@ -171,4 +171,4 @@ All commands are in [CLAUDE.md](CLAUDE.md). The design and the reasons for it ar
 
 ## How it was made
 
-I built SeatOps with [Claude Code](https://claude.com/claude-code) as a pair programmer. It wrote most of the code and ran the tests. I set the goals, the limits, the budget and the rules, and decided what to build and what to leave out. Before the final runs, a separate Claude session with no earlier context reviewed the code and the rules, and another one recalculated the results, and a third one read this page. CLAUDE.md holds the rules it had to follow, for example that result files are never edited by hand and that bad runs are kept.
+I built SeatOps with [Claude Code](https://claude.com/claude-code) as a pair programmer. It wrote most of the code and ran the tests. I set the goals, the limits, the budget and the rules, and decided what to build and what to leave out. Before the final runs, a separate Claude session with no earlier context reviewed the code and the rules. After them, a second one recalculated the results and a third one read this page. CLAUDE.md holds the rules it had to follow, for example that result files are never edited by hand and that bad runs are kept.
