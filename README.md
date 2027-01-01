@@ -172,3 +172,7 @@ All commands are in [CLAUDE.md](CLAUDE.md). The design and the reasons for it ar
 ## How it was made
 
 I built SeatOps with [Claude Code](https://claude.com/claude-code) as a pair programmer. It wrote most of the code and ran the tests. I set the goals, the limits, the budget and the rules, and decided what to build and what to leave out. Before the final runs, a separate Claude session with no earlier context reviewed the code and the rules. After them, a second one recalculated the results and a third one read this page. CLAUDE.md holds the rules it had to follow, for example that result files are never edited by hand and that bad runs are kept.
+
+## License
+
+[MIT](LICENSE)
