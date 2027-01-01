@@ -4,7 +4,7 @@
 
 Run from Git Bash on Windows, signed in with `az login`. `kubectl` 1.37 must be on the PATH ([download](https://kubernetes.io/releases/download/)).
 
-- `./seatops.sh plan` shows what would change
+- `./seatops.sh plan` shows what would change. The first time it also creates the state storage
 - `./seatops.sh up` creates everything, up to the test page on HTTPS. Run it again when the home IP changes, and it updates the firewall
 - `./seatops.sh setup basic` or `./seatops.sh setup hardened` wipes LastSeat with its data and starts it in that setup
 - `./seatops.sh down` destroys everything except the state storage

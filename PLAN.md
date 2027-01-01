@@ -7,7 +7,7 @@ What gets measured: failed requests, recovery time, lost bookings and double boo
 ## Limits
 
 - Azure for Students with the spending limit on. Budget for the whole project: $30.
-- 6 vCPUs per region, which cannot be raised. AKS does not fit, so this is a self-managed k3s cluster.
+- 6 vCPUs per region, which cannot be raised. Three nodes use all of it, and AKS by default adds one more during an upgrade. Self-managed k3s also lets a dead node take a part of the control plane with it, which is worth testing.
 - Everything runs in belgiumcentral. Zones 2 and 3 are blocked for this VM size, so no zone is set.
 - The AlertSense demo (`alertsense-rg`) is on the same subscription. Nothing here may touch it.
 
@@ -57,7 +57,7 @@ The same in both: where the first app pod, the main database and Redis prefer to
 
 - It builds the LastSeat image, checks the Terraform files and scripts, and scans for secrets and unsafe settings.
 - The nightly check signs in to Azure with OIDC, with no stored key, and fails if `seatops-rg` was left running.
-- It is planned for 4:17 in the morning in Toronto, but GitHub started it at 12:23, 12:08 and 12:20 on December 29, 30 and 31. GitHub says that [scheduled runs can be late](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). On December 30 the cluster was gone at 4:41, so the check passed and there was no failure to email about. It is a second safety net, not an alarm. The first one is a timer on the laptop that runs `down`.
+- It is planned for 09:17 UTC, but GitHub started it at 17:23, 17:08 and 17:20 UTC on December 29, 30 and 31. GitHub says that [scheduled runs can be late](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). On December 30 the cluster was gone at 09:41 UTC, so the check passed and there was no failure to email about. It is a second safety net, not an alarm. The first one is a timer on the laptop that runs `down`.
 - It cannot deploy, because SSH and the Kubernetes API are open only to the home IP. Creating `seatops-rg` would also need write access to the whole subscription, and that includes `alertsense-rg`.
 - Its identity `seatops-github` is in `seatops-state-rg`, so `down` does not remove it. Only the main branch of this repo can use it. Its one role is Reader on the subscription. It can see `alertsense-rg` but cannot change anything.
 
@@ -236,11 +236,11 @@ The rules, written before the first final run:
 What happened in the session:
 
 - 33 runs, 30 valid. All 3 repeats were used in round 2. Each bad run had the same reason: programs on Windows lost the network for about half a minute. k6 runs in WSL and kept getting normal answers in those moments. The cause is not known. No setting was changed during the session.
-- The hardened outage came back in 1 of 3 runs, with the etcd leader on node 1. So its place does not decide whether the outage happens.
-- `facts.py` and `facts_test.py` were extended after the runs, to add the steps of a failover from the saved logs and two Phase 3 runs that the README mentions. The scripts that measure did not change.
+- The hardened outage came back in 1 of 3 runs, with the etcd leader on node 1. So it can happen there too. Whether the place of the leader changes how often is not known.
+- `facts.py` and `facts_test.py` were extended after the runs, to add the steps of a failover from the saved logs, the longest time without a confirmed booking and two Phase 3 runs that the README mentions. A second fresh reviewer recalculated all runs with its own code and found no difference. It asked for most of these numbers, because recovery time alone made the two setups look the same after an app crash. The scripts that measure did not change.
 
 ### Phase 5: README and release
 
 - [x] README with the results, each number taken from `results/facts.json`. `facts_test.py` checks that, and runs in CI
-- [ ] The rebuild steps of the README followed once from a fresh clone (`results/rebuild-check.txt`)
-- [ ] Make the repo public, tag and release. That is Clive's decision
+- [x] The rebuild steps of the README followed once from a fresh clone (`results/rebuild-check.txt`)
+- [ ] Public repo, tag and release

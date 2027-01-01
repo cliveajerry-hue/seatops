@@ -23,6 +23,16 @@ def same(what, claimed, found):
     assert claimed == found, f"{what}: facts.json says {claimed}, the raw files say {found}"
 
 
+def arrivals(answers):
+    """When users were told that they have a seat, in ms."""
+    return sorted(start + took * 1000 for _, _, start, status, took, *_ in answers if status == "201")
+
+
+def told(file):
+    lines = (HERE / file.replace(".txt", ".tsv")).read_text(encoding="utf-8").splitlines()
+    return arrivals((a, b, int(start), status, float(took)) for a, b, start, status, took, *_ in (line.split("\t") for line in lines))
+
+
 def recount(file, is_phase3=False):
     """The rules of PLAN.md, written a second time."""
     text = (HERE / file).read_text(encoding="utf-8")
@@ -35,7 +45,9 @@ def recount(file, is_phase3=False):
     right = lambda a: a[3] in ("201", "409") and a[4] <= 10
     ab = [a for a in answers if a[0] in "AB"]
     failed = [a for a in ab if not right(a)]
+    sold_at = arrivals(answers)
     result = {
+        "longest_gap_s": round(max(later - earlier for earlier, later in zip(sold_at, sold_at[1:])) / 1000, 1),
         "requests": len(ab),
         "failed": len(failed),
         "slow_answers": len([a for a in ab if right(a) and a[4] > 2]),
@@ -74,11 +86,11 @@ def recount(file, is_phase3=False):
         booking, seat, user, state = line.split("\t")
         saved[user, int(seat)] = booking if state == "active" else None
         active[int(seat)] = active.get(int(seat), 0) + (state == "active")
-    told = {}
+    sales = {}
     for user, seat, _, status, _, _ in answers:
-        told[seat] = told.get(seat, 0) + (status == "201")
+        sales[seat] = sales.get(seat, 0) + (status == "201")
     result["lost"] = len([a for a in answers if a[3] == "201" and saved.get(a[:2]) != a[5]])
-    result["double"] = len([seat for seat in told if told[seat] > 1 or active.get(seat, 0) > 1])
+    result["double"] = len([seat for seat in sales if sales[seat] > 1 or active.get(seat, 0) > 1])
     result["unknown_saved"] = len([a for a in answers if a[3] not in ("201", "409") and a[:2] in saved])
     return result
 
@@ -154,7 +166,16 @@ for entry in facts["hardened_logs"]:
     else:
         failover, promote = at("initiating a failover"), at("received promote request")
         found = {"until_failover_s": round((failover - asked).total_seconds()), "until_promotion_s": round((promote - failover).total_seconds()), "promotion_s": round((ready - promote).total_seconds())}
+        midnight = datetime.datetime.fromisoformat(re.search(r"^Started: (\S+)T", (HERE / entry["file"]).read_text(encoding="utf-8"), re.M)[1] + "T00:00:00+00:00")
+        ready_ms = (midnight + ready).timestamp() * 1000
+        found["until_first_booking_s"] = round((min(time for time in told(entry["file"]) if time > ready_ms) - ready_ms) / 1000)
     same(f"the log of {entry['file']}", entry, {"file": entry["file"]} | found)
+
+basic_node_1 = [run["file"] for run in facts["runs"] if run["counted"] and run["setup"] == "basic" and run["test"] == "db-node"]
+same("the basic runs without node 1", [entry["file"] for entry in facts["basic_back_after_power_on"]], basic_node_1)
+for entry in facts["basic_back_after_power_on"]:
+    on = int((HERE / entry["file"]).read_text(encoding="utf-8").split(" off_until=")[1].split()[0])
+    same(f"{entry['file']} back after the power on", entry, {"file": entry["file"], "seconds": round((min(time for time in told(entry["file"]) if time > on) - on) / 1000)})
 
 # The table and the totals.
 good = [run for run in facts["runs"] if run["counted"]]
@@ -162,7 +183,7 @@ same("the rows of the table", sorted((setup, test) for test in facts["table"] fo
 for test, setups in facts["table"].items():
     for setup, row in setups.items():
         some = [recount(run["file"]) for run in good if (run["setup"], run["test"]) == (setup, test)]
-        found = {"valid_runs": len(some), "failed": middle([run["failed"] for run in some]), "recovery_s": middle([run["recovery_s"] for run in some]),
+        found = {"valid_runs": len(some), "failed": middle([run["failed"] for run in some]), "recovery_s": middle([run["recovery_s"] for run in some]), "longest_gap_s": middle([run["longest_gap_s"] for run in some]),
                  "runs_that_failed_again": len([run for run in some if run["seats_failed_after_recovery"]])}
         same(f"{setup} {test}", row, found)
 for key, some in (("totals_counted_runs", good), ("totals_all_runs", facts["runs"])):

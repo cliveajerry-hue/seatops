@@ -18,8 +18,8 @@ TESTS = {
     "none": "No failure",
     "app-crash": "App process killed",
     "db-crash": "Main database process killed",
-    "app-node": "Node with the basic app pod off",
-    "db-node": "Node with the main database off",
+    "app-node": "Machine with the only app copy of basic off",
+    "db-node": "Machine with the main database off",
 }
 NEVER = float("inf")
 
@@ -32,6 +32,11 @@ def value(text, name):
 def number(text, name):
     found = value(text, name)
     return int(re.match(r"\d+", found)[0]) if found else None
+
+
+def confirmed_at(rows):
+    """When each confirmed booking reached a user, in ms since 1970."""
+    return sorted(int(row[2]) + float(row[4]) * 1000 for row in rows if row[3] == "201")
 
 
 def read_run(path, round_number=None):
@@ -62,6 +67,7 @@ def read_run(path, round_number=None):
         "seats_not_sold_right": number(text, "seats not sold right the first time"),
         "slow_answers": sum(row[0] != "C" and good(row) and float(row[4]) > 2 for row in rows),
         "longest_failed_wait_s": round(max((float(row[4]) for row in rows if row[0] != "C" and not good(row)), default=0), 1),
+        "longest_gap_s": round(max(b - a for a, b in zip(confirmed_at(rows), confirmed_at(rows)[1:])) / 1000, 1),  # without a confirmed booking
         "confirmed": sum(row[3] == "201" for row in rows),
         "lost": number(text, "lost bookings"),
         "double": number(text, "double bookings"),
@@ -87,7 +93,23 @@ def read_log(run):
         down = log_time(text, "Primary should step down")
         return {"file": run["file"], "main_database_down_s": round(ready - down) if down else 0}
     failover, promote = log_time(text, "initiating a failover"), log_time(text, "received promote request")
-    return {"file": run["file"], "until_failover_s": round(failover - off), "until_promotion_s": round(promote - failover), "promotion_s": round(ready - promote)}
+    rows = [line.split("\t") for line in (RESULTS.parent / run["file"]).with_suffix(".tsv").read_text(encoding="utf-8").splitlines()]
+    first = next(time for time in confirmed_at(rows) if time / 1000 % 86400 > ready)
+    return {
+        "file": run["file"],
+        "until_failover_s": round(failover - off),
+        "until_promotion_s": round(promote - failover),
+        "promotion_s": round(ready - promote),
+        "until_first_booking_s": round(first / 1000 % 86400 - ready),
+    }
+
+
+def back_after_power_on(run):
+    """Basic without its database node: seconds from the power on to the first confirmed booking."""
+    path = RESULTS.parent / run["file"]
+    on = int(re.search(r"off_until=(\d+)", path.read_text(encoding="utf-8"))[1])
+    rows = [line.split("\t") for line in path.with_suffix(".tsv").read_text(encoding="utf-8").splitlines()]
+    return {"file": run["file"], "seconds": round((next(time for time in confirmed_at(rows) if time > on) - on) / 1000)}
 
 
 def spread(values):
@@ -176,7 +198,7 @@ def main():
         "runs_bad": sum(not run["valid"] for run in runs),
         "table": {
             test: {
-                setup: {"valid_runs": len(some), "failed": spread([r["failed"] for r in some]), "recovery_s": spread([r["recovery_s"] for r in some]), "runs_that_failed_again": sum(r["seats_failed_after_recovery"] > 0 for r in some)}
+                setup: {"valid_runs": len(some), "failed": spread([r["failed"] for r in some]), "recovery_s": spread([r["recovery_s"] for r in some]), "longest_gap_s": spread([r["longest_gap_s"] for r in some]), "runs_that_failed_again": sum(r["seats_failed_after_recovery"] > 0 for r in some)}
                 for setup in ("basic", "hardened")
                 if (some := [r for r in valid if (r["setup"], r["test"]) == (setup, test)])
             }
@@ -187,6 +209,7 @@ def main():
         "totals_all_runs": {name: total(runs, name) for name in counts},
         "runs": runs,
         "hardened_logs": [read_log(run) for run in valid if run["setup"] == "hardened" and run["test"].endswith("-node")],
+        "basic_back_after_power_on": [back_after_power_on(run) for run in valid if run["setup"] == "basic" and run["test"] == "db-node"],
         "phase3_db_crash": [read_run(RESULTS / f"phase3-{setup}-db-crash-1.txt") for setup in ("basic", "hardened")],
         "phase3_hardened_app_node": [read_run(RESULTS / f"phase3-hardened-app-node-{n}.txt") for n in (1, 2)],
         "cost": {
