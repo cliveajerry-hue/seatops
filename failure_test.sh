@@ -128,10 +128,14 @@ etcd_state() {
 }
 
 cpu_credits() { # NODE
-  local left
-  left=$(az monitor metrics list -g seatops-rg --resource "seatops-$1" --resource-type Microsoft.Compute/virtualMachines \
-    --metric "CPU Credits Remaining" --interval PT1M --offset 30m \
-    --query 'value[0].timeseries[0].data[?average!=null] | [-1].average' -o tsv | tr -d '\r')
+  local left=""
+  for _ in 1 2 3; do # one failed call to Azure must not spoil a run
+    left=$(az monitor metrics list -g seatops-rg --resource "seatops-$1" --resource-type Microsoft.Compute/virtualMachines \
+      --metric "CPU Credits Remaining" --interval PT1M --offset 30m \
+      --query 'value[0].timeseries[0].data[?average!=null] | [-1].average' -o tsv 2>/dev/null | tr -d '\r') || true
+    [ -z "$left" ] || break
+    sleep 5
+  done
   echo "seatops-$1 ${left:-unknown}"
 }
 check_credits() {

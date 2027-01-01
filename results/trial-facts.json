@@ -9,9 +9,9 @@
   "user_c_asks_later_s": 120,
   "timeout_s": 45
  },
- "rounds": 1,
+ "rounds_finished": 1,
  "runs_total": 4,
- "runs_valid": 4,
+ "runs_counted": 4,
  "runs_bad": 0,
  "table": {
   "none": {
@@ -26,7 +26,8 @@
      "median": 0.0,
      "low": 0.0,
      "high": 0.0
-    }
+    },
+    "runs_that_failed_again": 0
    },
    "hardened": {
     "valid_runs": 1,
@@ -39,7 +40,8 @@
      "median": 0.0,
      "low": 0.0,
      "high": 0.0
-    }
+    },
+    "runs_that_failed_again": 0
    }
   },
   "db-node": {
@@ -54,7 +56,8 @@
      "median": "not back",
      "low": "not back",
      "high": "not back"
-    }
+    },
+    "runs_that_failed_again": 0
    },
    "hardened": {
     "valid_runs": 1,
@@ -67,11 +70,12 @@
      "median": 100.5,
      "low": 100.5,
      "high": 100.5
-    }
+    },
+    "runs_that_failed_again": 0
    }
   }
  },
- "totals_valid_runs": {
+ "totals_counted_runs": {
   "confirmed": 1455,
   "lost": 0,
   "double": 0,
@@ -106,7 +110,8 @@
    "lost": 0,
    "double": 0,
    "unknown": 0,
-   "unknown_saved": 0
+   "unknown_saved": 0,
+   "counted": true
   },
   {
    "file": "results/trial-basic-db-node-1.txt",
@@ -128,7 +133,8 @@
    "lost": 0,
    "double": 0,
    "unknown": 1108,
-   "unknown_saved": 0
+   "unknown_saved": 0,
+   "counted": true
   },
   {
    "file": "results/trial-hardened-none-1.txt",
@@ -150,7 +156,8 @@
    "lost": 0,
    "double": 0,
    "unknown": 0,
-   "unknown_saved": 0
+   "unknown_saved": 0,
+   "counted": true
   },
   {
    "file": "results/trial-hardened-db-node-1.txt",
@@ -172,7 +179,8 @@
    "lost": 0,
    "double": 0,
    "unknown": 539,
-   "unknown_saved": 0
+   "unknown_saved": 0,
+   "counted": true
   }
  ],
  "phase3_hardened_app_node": [

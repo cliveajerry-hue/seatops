@@ -2,8 +2,8 @@
 """Collects every number of the README from the result files into results/facts.json, and writes the README's results table.
 
 Usage: python facts.py [trial]. facts_test.py recalculates the numbers from the raw answers.
-The rules are in PLAN.md: the median of the valid runs with the lowest and highest. Nothing failed counts as 0 s,
-and a run that did not recover counts as longer than any time.
+The rules are in PLAN.md: the median of the valid runs with the lowest and highest. Nothing failed while the node was off
+counts as 0 s, and a run that did not recover counts as longer than any time. Only rounds that finished in both setups count.
 """
 import json
 import re
@@ -100,7 +100,19 @@ def table(facts):
         cells = [title]
         for setup in ("basic", "hardened"):
             row = facts["table"][test].get(setup)
-            cells += [cell(row["failed"]), cell(row["recovery_s"], " s") if row["recovery_s"]["high"] != 0 else "nothing failed"] if row else ["no valid run"] * 2
+            if not row:
+                cells += ["no valid run"] * 2
+                continue
+            fewer = f", {row['valid_runs']} valid run{'s' * (row['valid_runs'] > 1)}" if row["valid_runs"] < facts["rounds_finished"] else ""
+            if row["failed"]["high"] == 0:
+                recovery = "nothing failed"
+            elif row["recovery_s"]["high"] == 0:
+                recovery = "0 s while the node was off"
+            else:
+                recovery = cell(row["recovery_s"], " s")
+            if row["runs_that_failed_again"]:
+                recovery += f", more seats failed later in {row['runs_that_failed_again']} of {row['valid_runs']} runs"
+            cells += [cell(row["failed"]) + fewer, recovery]
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
@@ -114,7 +126,11 @@ def main():
     runs = [read_run(RESULTS / Path(file).name, int(n)) for n, file in re.findall(r"^round (\d+): (\S+) ", rounds, re.M)]
     commits = {run["commit"] for run in runs}
     assert len(commits) == 1, f"the runs come from more than one commit: {commits}"
-    valid = [run for run in runs if run["valid"]]
+    wanted = {(setup, test) for setup in ("basic", "hardened") for test in (("none", "db-node") if PREFIX == "trial" else TESTS)}
+    finished = [n for n in {run["round"] for run in runs} if {(run["setup"], run["test"]) for run in runs if run["round"] == n} == wanted]
+    for run in runs:
+        run["counted"] = run["valid"] and run["round"] in finished
+    valid = [run for run in runs if run["counted"]]
     total = lambda some, name: sum(run.get(name, 0) for run in some)
     counts = ("confirmed", "lost", "double", "unknown", "unknown_saved")
     cost = (RESULTS / "cost.txt").read_text(encoding="utf-8")
@@ -134,20 +150,20 @@ def main():
             "user_c_asks_later_s": constant("failure_test.sh", r"^LATE=(\d+)"),
             "timeout_s": constant("load.js", r"TIMEOUT \|\| (\d+)"),
         },
-        "rounds": max(run["round"] for run in runs),
+        "rounds_finished": len(finished),
         "runs_total": len(runs),
-        "runs_valid": len(valid),
-        "runs_bad": len(runs) - len(valid),
+        "runs_counted": len(valid),
+        "runs_bad": sum(not run["valid"] for run in runs),
         "table": {
             test: {
-                setup: {"valid_runs": len(some), "failed": spread([r["failed"] for r in some]), "recovery_s": spread([r["recovery_s"] for r in some])}
+                setup: {"valid_runs": len(some), "failed": spread([r["failed"] for r in some]), "recovery_s": spread([r["recovery_s"] for r in some]), "runs_that_failed_again": sum(r["seats_failed_after_recovery"] > 0 for r in some)}
                 for setup in ("basic", "hardened")
                 if (some := [r for r in valid if (r["setup"], r["test"]) == (setup, test)])
             }
             for test in TESTS
             if any(r["test"] == test for r in valid)
         },
-        "totals_valid_runs": {name: total(valid, name) for name in counts},
+        "totals_counted_runs": {name: total(valid, name) for name in counts},
         "totals_all_runs": {name: total(runs, name) for name in counts},
         "runs": runs,
         "phase3_hardened_app_node": [read_run(RESULTS / f"phase3-hardened-app-node-{n}.txt") for n in (1, 2)],

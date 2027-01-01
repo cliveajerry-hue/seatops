@@ -30,7 +30,7 @@ kc() { kubectl --kubeconfig "$KUBE" "$@"; }
 node_ssh() { # NODE [command]
   local node=$1
   shift
-  ssh -i "$KEY" -p "5000$node" -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+  ssh -i "$KEY" -p "5000$node" -o IdentitiesOnly=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
     -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$KNOWN_HOSTS" "seatops@$HOST" "$@"
 }
 

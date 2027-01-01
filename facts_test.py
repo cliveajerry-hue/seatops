@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Recalculates every number in results/facts.json from the raw answers of k6 and the bookings in the database.
 
-It shares no code with bookings.awk or facts.py. It also checks that the README has the same table and uses no number that
+It shares no code with bookings.awk or facts.py. What is only in the .txt of a run, like the reason of a bad run, is compared
+with that text. It also checks that the README has the same table and uses no number that
 is not in facts.json. Usage: python facts_test.py [trial]
 """
 import datetime
@@ -42,8 +43,12 @@ def recount(file, is_phase3=False):
         "confirmed": len([a for a in answers if a[3] == "201"]),
         "unknown": len([a for a in answers if a[3] not in ("201", "409")]),
     }
-    if is_phase3:  # Phase 3 did not save the bookings of the database, nor when the node was switched on
-        return result
+    if is_phase3:  # Phase 3 did not save the bookings of the database, nor when the node was switched on, so these come from its text
+        line = lambda name: re.search(rf"^{name}: (.*)$", text, re.M)[1]
+        unknown, saved = re.fullmatch(r"(\d+), of which saved: (\d+)", line("unknown bookings")).groups()
+        assert int(unknown) == result["unknown"]
+        return result | {"recovery_s": float(re.fullmatch(r"([\d.]+) s", line("recovery time"))[1]), "seats_failed_after_recovery": 0, "unknown_saved": int(saved),
+                         "seats_not_sold_right": int(line("seats not sold right the first time").split()[0]), "lost": int(line("lost bookings")), "double": int(line("double bookings"))}
     settings = {key: float(number) for key, number in (pair.split("=") for pair in given[1].split())}
 
     sold, broken, begins = {}, set(), {}
@@ -92,40 +97,68 @@ def numbers(text):
     return {float(n.replace(",", "")) for n in re.findall(r"\d+(?:,\d{3})+|\d+(?:\.\d+)?", text)}
 
 
-# Every run, and every run is in facts.json.
+# Every run is in facts.json, and every field of it is right.
+rounds_file = (HERE / "results" / f"{PREFIX}-rounds.txt").read_text(encoding="utf-8")
 files = {f"results/{p.name}" for p in (HERE / "results").glob(f"{PREFIX}-*.txt") if re.fullmatch(rf"{PREFIX}-(basic|hardened)-.*-\d+\.txt", p.name)}
-same("the list of runs", {run["file"] for run in facts["runs"]}, files)
+same("the list of runs", sorted(run["file"] for run in facts["runs"]), sorted(files))
+tests = ["none", "db-node"] if PREFIX == "trial" else ["none", "app-crash", "db-crash", "app-node", "db-node"]
+both = sorted((setup, test) for setup in ("basic", "hardened") for test in tests)
+ran = {}
+for n, setup, test in re.findall(rf"^round (\d+): results/{PREFIX}-(basic|hardened)-(.+)-\d+\.txt ", rounds_file, re.M):
+    ran.setdefault(int(n), set()).add((setup, test))
+finished = [n for n in ran if sorted(ran[n]) == both]
+same("finished rounds", facts["rounds_finished"], len(finished))
+
+
+def check_run(run, round_number, is_phase3=False):
+    text = (HERE / run["file"]).read_text(encoding="utf-8")
+    valid = "\nRESULT: valid\n" in text
+    assert valid != ("BAD RUN" in text), run["file"]
+    found = {
+        "file": run["file"],
+        "round": round_number,
+        "setup": run["file"].split("-")[1],
+        "test": run["file"].split("-", 2)[2].rsplit("-", 1)[0],
+        "valid": valid,
+        "why_bad": [line[9:] for line in text.splitlines() if line.startswith("BAD RUN: ")],
+        "commit": re.search(r"^Commit: (.*)$", text, re.M)[1],
+        "started": re.search(r"^Started: (.*)$", text, re.M)[1],
+    } | (recount(run["file"], is_phase3) or {})
+    if not is_phase3:
+        found["counted"] = valid and round_number in finished
+    same(f"{run['file']}: the fields", sorted(run), sorted(found))
+    for name in found:
+        same(f"{run['file']} {name}", run[name], found[name])
+
+
 for run in facts["runs"]:
-    text = (HERE / run["file"]).read_text(encoding="utf-8")
-    same(f"{run['file']} valid", run["valid"], "\nRESULT: valid\n" in text and "BAD RUN" not in text)
-    same(f"{run['file']} commit", facts["commit"], re.search(r"^Commit: (.*)$", text, re.M)[1])
-    same(f"{run['file']} started", run["started"], re.search(r"^Started: (.*)$", text, re.M)[1])
-    for name, found in (recount(run["file"]) or {}).items():
-        same(f"{run['file']} {name}", run[name], found)
+    check_run(run, int(re.search(rf"^round (\d+): {re.escape(run['file'])} ", rounds_file, re.M)[1]))
+    same(f"{run['file']} has the frozen commit", run["commit"], facts["commit"])
+same("the Phase 3 runs", [run["file"] for run in facts["phase3_hardened_app_node"]], [f"results/phase3-hardened-app-node-{n}.txt" for n in (1, 2)])
 for run in facts["phase3_hardened_app_node"]:
-    for name, found in recount(run["file"], is_phase3=True).items():
-        same(f"{run['file']} {name}", run[name], found)
-    text = (HERE / run["file"]).read_text(encoding="utf-8")
-    same(f"{run['file']} recovery_s", run["recovery_s"], float(re.search(r"^recovery time: ([\d.]+) s$", text, re.M)[1]))
+    check_run(run, None, is_phase3=True)
 
 # The table and the totals.
-good = [run for run in facts["runs"] if run["valid"]]
+good = [run for run in facts["runs"] if run["counted"]]
+same("the rows of the table", sorted((setup, test) for test in facts["table"] for setup in facts["table"][test]), sorted({(run["setup"], run["test"]) for run in good}))
 for test, setups in facts["table"].items():
     for setup, row in setups.items():
         some = [recount(run["file"]) for run in good if (run["setup"], run["test"]) == (setup, test)]
-        same(f"{setup} {test} runs", row["valid_runs"], len(some))
-        for name in ("failed", "recovery_s"):
-            same(f"{setup} {test} {name}", row[name], middle([run[name] for run in some]))
-for key, some in (("totals_valid_runs", good), ("totals_all_runs", facts["runs"])):
+        found = {"valid_runs": len(some), "failed": middle([run["failed"] for run in some]), "recovery_s": middle([run["recovery_s"] for run in some]),
+                 "runs_that_failed_again": len([run for run in some if run["seats_failed_after_recovery"]])}
+        same(f"{setup} {test}", row, found)
+for key, some in (("totals_counted_runs", good), ("totals_all_runs", facts["runs"])):
     found = [recount(run["file"]) or {} for run in some]
-    for name, claimed in facts[key].items():
-        same(f"{key} {name}", claimed, sum(run.get(name, 0) for run in found))
-same("runs", [facts["runs_total"], facts["runs_valid"], facts["runs_bad"]], [len(files), len(good), len(files) - len(good)])
-same("rounds", facts["rounds"], max(run["round"] for run in facts["runs"]))
+    same(key, facts[key], {name: sum(run.get(name, 0) for run in found) for name in ("confirmed", "lost", "double", "unknown", "unknown_saved")})
+same("runs", [facts["runs_total"], facts["runs_counted"], facts["runs_bad"]], [len(files), len(good), len([run for run in facts["runs"] if not run["valid"]])])
 
 # The cost, from the times in the Azure activity log.
 when = lambda time: datetime.datetime.fromisoformat(time.replace("Z", "+00:00"))
 cost = facts["cost"]
+report = (HERE / "results/cost.txt").read_text(encoding="utf-8")
+same("the sessions", [[s["created"], s["deleted"]] for s in cost["sessions"]], [list(pair) for pair in re.findall(r"^(\S+Z) (\S+Z) ", report, re.M)])
+if PREFIX == "phase4":
+    assert "still exists" not in report and any(s["created"] < run["started"] < s["deleted"] for s in cost["sessions"] for run in facts["runs"]), "cost.txt is older than the final runs, run cost_report.sh"
 prices = {name: eval(price) for name, price in re.findall(r'price\["(.+?)"\]\s*= ([\d. /]+)', (HERE / "cost.awk").read_text())}  # like 5.8 / 730
 rate = 3 * prices["microsoft.compute/virtualmachines"] + 3 * prices["microsoft.compute/disks"] + prices["microsoft.network/loadbalancers"] + prices["microsoft.network/publicipaddresses"]
 same("price per hour", cost["usd_per_hour"], round(rate, 4))
@@ -147,7 +180,8 @@ if PREFIX == "phase4" and readme.exists():
     from facts import table  # only to print it the same way, its numbers were checked above
     text = readme.read_text(encoding="utf-8")
     assert f"<!-- table from facts.py -->\n{table(facts)}\n<!-- end -->" in text, "the table in the README is not the one from facts.json, run facts.py"
-    known = numbers(json.dumps(facts))
+    values = lambda data: [v for item in (data.values() if isinstance(data, dict) else data) for v in values(item)] if isinstance(data, (dict, list)) else [data]
+    known = {float(v) for v in values(facts) if isinstance(v, (int, float)) and not isinstance(v, bool)}
     prose = re.sub(r"```.*?```|`[^`]*`|\]\([^)]*\)|<!--.*?-->|^#+ .*$", " ", text, flags=re.S | re.M)
     prose = re.sub(r"\b(k3s|k6|v\d\S*|Phase \d|user [ABC]|[A-Z]+-\d+|PostgreSQL \d+|Ubuntu [\d.]+|Node \d|node \d|nodes \d)\b", " ", prose)
     strange = sorted(numbers(prose) - known)
