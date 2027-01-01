@@ -30,6 +30,7 @@ jobs:
       - run: ./recovery_test.sh
       - run: ./bookings_test.sh
       - run: ./load_test.sh
+      - run: python3 facts_test.py
 
   security-scan:
     runs-on: ubuntu-24.04

@@ -135,8 +135,26 @@ for run in facts["runs"]:
     check_run(run, int(re.search(rf"^round (\d+): {re.escape(run['file'])} ", rounds_file, re.M)[1]))
     same(f"{run['file']} has the frozen commit", run["commit"], facts["commit"])
 same("the Phase 3 runs", [run["file"] for run in facts["phase3_hardened_app_node"]], [f"results/phase3-hardened-app-node-{n}.txt" for n in (1, 2)])
-for run in facts["phase3_hardened_app_node"]:
+same("the Phase 3 crash runs", [run["file"] for run in facts["phase3_db_crash"]], [f"results/phase3-{setup}-db-crash-1.txt" for setup in ("basic", "hardened")])
+for run in facts["phase3_db_crash"] + facts["phase3_hardened_app_node"]:
     check_run(run, None, is_phase3=True)
+
+# The steps of an outage in hardened, from the saved logs.
+clock = lambda time: datetime.timedelta(hours=int(time[:2]), minutes=int(time[3:5]), seconds=float(time[6:]))
+node_runs = [run["file"] for run in facts["runs"] if run["counted"] and run["setup"] == "hardened" and run["test"] in ("app-node", "db-node")]
+same("the runs with logs", [entry["file"] for entry in facts["hardened_logs"]], node_runs)
+for entry in facts["hardened_logs"]:
+    log = (HERE / entry["file"].replace(f"/{PREFIX}-", f"/{PREFIX}-logs-")).read_text(encoding="utf-8").splitlines()
+    at = lambda words: next((clock(line.split()[0]) for line in log if words in line), None)
+    asked = next(clock(line.split("Z")[0]) for line in (HERE / entry["file"]).read_text(encoding="utf-8").splitlines() if "Z power off of" in line)
+    ready = at("database system is ready to accept connections")
+    if "app-node" in entry["file"]:
+        down = at("Primary should step down")
+        found = {"main_database_down_s": round((ready - down).total_seconds()) if down else 0}
+    else:
+        failover, promote = at("initiating a failover"), at("received promote request")
+        found = {"until_failover_s": round((failover - asked).total_seconds()), "until_promotion_s": round((promote - failover).total_seconds()), "promotion_s": round((ready - promote).total_seconds())}
+    same(f"the log of {entry['file']}", entry, {"file": entry["file"]} | found)
 
 # The table and the totals.
 good = [run for run in facts["runs"] if run["counted"]]
@@ -172,6 +190,8 @@ source = {"nodes": ("terraform/main.tf", "node_count = {}"), "seats_per_second":
           "good_seats_in_a_row": ("bookings.awk", "IN_A_ROW = {};"), "user_c_asks_later_s": ("failure_test.sh", "\nLATE={} "), "timeout_s": ("load.js", "TIMEOUT || {})")}
 for name, (file, line) in source.items():
     same(name, line.format(facts["method"][name]) in (HERE / file).read_text(encoding="utf-8"), True)
+same("requests_per_second", facts["method"]["requests_per_second"], [2 * facts["method"]["seats_per_second"], 3 * facts["method"]["seats_per_second"]])
+same("the settings", len(facts["method"]), 8)
 same("node_off_minutes", f"\nOFF={facts['method']['node_off_minutes'] * 60} " in (HERE / "failure_test.sh").read_text(encoding="utf-8"), True)
 
 # The README: the table is the one from facts.json, and every other number in the text is in facts.json too.

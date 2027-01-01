@@ -231,7 +231,16 @@ The rules, written before the first final run:
 - **Numbers.** `facts.py` collects them in `results/facts.json`. `facts_test.py` recalculates all of them from the raw answers, with its own code.
 - A short trial of `./final.sh` ran before the freeze (`results/trial-*`). It shows that the scripts work. Its times are short, so it is not a result.
 
+- [x] Done on January 1, 2027 from commit `25df81e`. The results are in [README.md](README.md), the order of the runs is in `results/phase4-rounds.txt`
+
+What happened in the session:
+
+- 33 runs, 30 valid. All 3 repeats were used in round 2. Each bad run had the same reason: programs on Windows lost the network for about half a minute. k6 runs in WSL and kept getting normal answers in those moments. The cause is not known. No setting was changed during the session.
+- The hardened outage came back in 1 of 3 runs, with the etcd leader on node 1. So its place does not decide whether the outage happens.
+- `facts.py` and `facts_test.py` were extended after the runs, to add the steps of a failover from the saved logs and two Phase 3 runs that the README mentions. The scripts that measure did not change.
+
 ### Phase 5: README and release
 
-- README with the results, each number taken from a committed file
-- Tag and release
+- [x] README with the results, each number taken from `results/facts.json`. `facts_test.py` checks that, and runs in CI
+- [ ] The rebuild steps of the README followed once from a fresh clone (`results/rebuild-check.txt`)
+- [ ] Make the repo public, tag and release. That is Clive's decision

@@ -71,6 +71,25 @@ def read_run(path, round_number=None):
     return run
 
 
+def log_time(text, words):
+    """Seconds since midnight of the first log line with these words, or None."""
+    found = re.search(rf"^(\d\d):(\d\d):([\d.]+) .*{words}", text, re.M)
+    return int(found[1]) * 3600 + int(found[2]) * 60 + float(found[3]) if found else None
+
+
+def read_log(run):
+    """What the saved logs of a hardened node test say about the main database, in seconds."""
+    text = (RESULTS / run["file"].split("/")[1].replace(f"{PREFIX}-", f"{PREFIX}-logs-")).read_text(encoding="utf-8")
+    asked = re.search(r"^(\d\d):(\d\d):(\d\d)Z power off of", (RESULTS / run["file"].split("/")[1]).read_text(encoding="utf-8"), re.M)
+    off = int(asked[1]) * 3600 + int(asked[2]) * 60 + int(asked[3])
+    ready = log_time(text, "database system is ready to accept connections")
+    if run["test"] == "app-node":
+        down = log_time(text, "Primary should step down")
+        return {"file": run["file"], "main_database_down_s": round(ready - down) if down else 0}
+    failover, promote = log_time(text, "initiating a failover"), log_time(text, "received promote request")
+    return {"file": run["file"], "until_failover_s": round(failover - off), "until_promotion_s": round(promote - failover), "promotion_s": round(ready - promote)}
+
+
 def spread(values):
     values = sorted(values)
     return {"median": statistics.median_high(values) if NEVER in values else round(statistics.median(values), 2), "low": values[0], "high": values[-1]}
@@ -147,6 +166,7 @@ def main():
             "slow_means_failed_after_s": constant("bookings.awk", r"SLOW = (\d+)"),
             "good_seats_in_a_row": constant("bookings.awk", r"IN_A_ROW = (\d+)"),
             "node_off_minutes": constant("failure_test.sh", r"^OFF=(\d+)") // 60,
+            "requests_per_second": [2 * constant("load.js", r"^const RATE = (\d+)"), 3 * constant("load.js", r"^const RATE = (\d+)")],
             "user_c_asks_later_s": constant("failure_test.sh", r"^LATE=(\d+)"),
             "timeout_s": constant("load.js", r"TIMEOUT \|\| (\d+)"),
         },
@@ -166,6 +186,8 @@ def main():
         "totals_counted_runs": {name: total(valid, name) for name in counts},
         "totals_all_runs": {name: total(runs, name) for name in counts},
         "runs": runs,
+        "hardened_logs": [read_log(run) for run in valid if run["setup"] == "hardened" and run["test"].endswith("-node")],
+        "phase3_db_crash": [read_run(RESULTS / f"phase3-{setup}-db-crash-1.txt") for setup in ("basic", "hardened")],
         "phase3_hardened_app_node": [read_run(RESULTS / f"phase3-hardened-app-node-{n}.txt") for n in (1, 2)],
         "cost": {
             "usd_per_hour": float(re.search(r"List price: ([\d.]+)", cost)[1]),
