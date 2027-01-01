@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 . ./results.sh
 logs() { kc -n "$1" logs "$2" --timestamps "${@:3}" 2>/dev/null | sed "s#^#${2#pod/} #" || true; } # NAMESPACE POD [OPTIONS]
 {
-  header "Phase 3 logs from $1 to $2 UTC. DEV check, not a final result."
+  header "What the cluster logged from $1 to $2 UTC."
   {
     for pod in $(kc -n lastseat get pods -l cnpg.io/cluster=db -o name); do
       logs lastseat "$pod" -c postgres --previous

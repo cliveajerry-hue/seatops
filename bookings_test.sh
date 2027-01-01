@@ -145,4 +145,21 @@ good; awk -F'\t' -v OFS='\t' '$2 == 9 && $1 != "C" { $3 += 1500 } { print }' "$d
 check; invalid "k6 started a request more than a second late"
 : >"$dir/db"; good; : >"$dir/db"; check; valid; expect "lost bookings: 200"
 
+# online.awk: 10 seconds of two websites, one letter per second, g is good and x is failed.
+site() { for ((i = 0; i < ${#1}; i++)); do printf '%s\t%s\t%s\t0.1\t0\t-\n' "$i" "$((1000000 + i * 1000))" "$([ "${1:i:1}" = g ] && echo 200 || echo 000)"; done; }
+online() { # EXIT_CODE FIRST SECOND LINE
+  site "$2" >"$dir/one"; site "$3" >"$dir/two"
+  rc=0; out=$(awk -v seconds=10 -f online.awk "$dir/one" "$dir/two") || rc=$?
+  [ "$rc" = "$1" ] || { echo "online.awk gave $rc instead of $1 for $2 $3" >&2; exit 1; }
+  expect "two other websites, asked once a second: $4"
+}
+online 0 gggggggggg gggggggggg "0 of 10 and 0 of 10 failed, both at once 0, 0 in a row"
+online 0 xxxxxxxxxx gggggggggg "10 of 10 and 0 of 10 failed, both at once 0, 0 in a row" # one website is down
+online 0 xxxxxggggg gggggxxxxx "5 of 10 and 5 of 10 failed, both at once 0, 0 in a row" # never at the same time
+online 0 gxgxgggggg gxgxgggggg "2 of 10 and 2 of 10 failed, both at once 2, 1 in a row"
+online 1 gggxxggggg ggxxxggggg "2 of 10 and 3 of 10 failed, both at once 2, 2 in a row"
+online 1 gggg gggggggggg "0 of 4 and 0 of 10 failed, both at once 0, 0 in a row" # the first probe stopped early
+: >"$dir/one"; site gggggggggg >"$dir/two"
+if awk -v seconds=10 -f online.awk "$dir/one" "$dir/two" >/dev/null; then echo "a website that was never asked was not noticed" >&2; exit 1; fi
+
 echo "bookings_test: ok"

@@ -57,6 +57,7 @@ The same in both: where the first app pod, the main database and Redis prefer to
 
 - It builds the LastSeat image, checks the Terraform files and scripts, and scans for secrets and unsafe settings.
 - The nightly check signs in to Azure with OIDC, with no stored key, and fails if `seatops-rg` was left running.
+- It is planned for 4:17 in the morning in Toronto, but GitHub started it at 12:23, 12:08 and 12:20 on December 29, 30 and 31. GitHub says that [scheduled runs can be late](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). On December 30 the cluster was gone at 4:41, so the check passed and there was no failure to email about. It is a second safety net, not an alarm. The first one is a timer on the laptop that runs `down`.
 - It cannot deploy, because SSH and the Kubernetes API are open only to the home IP. Creating `seatops-rg` would also need write access to the whole subscription, and that includes `alertsense-rg`.
 - Its identity `seatops-github` is in `seatops-state-rg`, so `down` does not remove it. Only the main branch of this repo can use it. Its one role is Reader on the subscription. It can see `alertsense-rg` but cannot change anything.
 
@@ -216,8 +217,18 @@ The dashboard during four node tests: `results/phase3-basic-app-node-1.png`, `re
 
 ### Phase 4: frozen final session
 
-- Code is frozen at one commit. All final runs come from that commit in one session
-- Done when the raw result files are committed
+The rules, written before the first final run:
+
+- **One commit.** The code is frozen at one commit. Every final run names that commit in its file, and comes from one session on one cluster.
+- **3 rounds per setup, alternating.** All 5 tests in basic, then all 5 in hardened, 3 times. `./final.sh` runs them in this order and writes the order to `results/phase4-rounds.txt`.
+- **Same start for every test.** Clean test data. The main database, the Kubernetes controller leader, the database operator leader and the etcd leader are on node 1. The etcd leader is new: in Phase 3 it was only recorded. etcd itself hands the lead over, and nothing restarts.
+- **The setups do not change.** Hardened stays as it was in Phase 3, with its 57.0 s outage. If that outage comes back, it is reported.
+- **What is reported.** The median of the valid runs, with the lowest and the highest. Nothing failed counts as 0 s. A run that did not recover counts as longer than any time.
+- **When a run is bad.** If a check before or after the load fails, if `bookings.awk` finds a broken log, or if the laptop was offline. Offline means that two different websites both failed in the same second, more than once in a row. Phase 3 asked only one website.
+- **Bad runs stay in the repo** with the reason. A bad run is repeated right away, at most 3 times in total for the whole session. After that the test has fewer valid runs, and the table says so. A run is never bad because of its numbers.
+- **If time runs short**, there are fewer full rounds, the same number for both setups. A round starts only if it can end before the deadline.
+- **Numbers.** `facts.py` collects them in `results/facts.json`. `facts_test.py` recalculates all of them from the raw answers, with its own code.
+- A short trial of `./final.sh` ran before the freeze (`results/trial-*`). It shows that the scripts work. Its times are short, so it is not a result.
 
 ### Phase 5: README and release
 

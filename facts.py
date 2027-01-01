@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Collects every number of the README from the result files into results/facts.json, and writes the README's results table.
+
+Usage: python facts.py [trial]. facts_test.py recalculates the numbers from the raw answers.
+The rules are in PLAN.md: the median of the valid runs with the lowest and highest. Nothing failed counts as 0 s,
+and a run that did not recover counts as longer than any time.
+"""
+import json
+import re
+import statistics
+import sys
+from pathlib import Path
+
+PREFIX = sys.argv[1] if len(sys.argv) > 1 else "phase4"
+RESULTS = Path(__file__).parent / "results"
+README = Path(__file__).parent / "README.md"
+TESTS = {
+    "none": "No failure",
+    "app-crash": "App process killed",
+    "db-crash": "Main database process killed",
+    "app-node": "Node with the basic app pod off",
+    "db-node": "Node with the main database off",
+}
+NEVER = float("inf")
+
+
+def value(text, name):
+    found = re.findall(rf"^{re.escape(name)}: (.*)$", text, re.M)
+    return found[-1] if found else None
+
+
+def number(text, name):
+    found = value(text, name)
+    return int(re.match(r"\d+", found)[0]) if found else None
+
+
+def read_run(path, round_number=None):
+    text = path.read_text(encoding="utf-8")
+    _, setup, test = re.fullmatch(r"(\w+)-(basic|hardened)-(.+)-\d+", path.stem).groups()
+    run = {
+        "file": f"results/{path.name}",
+        "round": round_number,
+        "setup": setup,
+        "test": test,
+        "valid": value(text, "RESULT") == "valid",
+        "why_bad": re.findall(r"^BAD RUN: (.*)$", text, re.M),
+        "commit": value(text, "Commit"),
+        "started": value(text, "Started"),
+    }
+    recovery = value(text, "recovery time")
+    if recovery is None:  # it stopped before any booking
+        return run
+    seconds = re.match(r"([\d.]+) s", recovery)
+    later = re.search(r"but (\d+) more seats failed later", recovery)
+    rows = [line.split("\t") for line in path.with_suffix(".tsv").read_text(encoding="utf-8").splitlines()]
+    good = lambda row: row[3] in ("201", "409") and float(row[4]) <= 10
+    run |= {
+        "requests": number(text, "requests by A and B"),
+        "failed": number(text, "failed requests"),
+        "recovery_s": float(seconds[1]) if seconds else NEVER if recovery.startswith("NOT RECOVERED") else 0.0,
+        "seats_failed_after_recovery": int(later[1]) if later else 0,
+        "seats_not_sold_right": number(text, "seats not sold right the first time"),
+        "slow_answers": sum(row[0] != "C" and good(row) and float(row[4]) > 2 for row in rows),
+        "longest_failed_wait_s": round(max((float(row[4]) for row in rows if row[0] != "C" and not good(row)), default=0), 1),
+        "confirmed": sum(row[3] == "201" for row in rows),
+        "lost": number(text, "lost bookings"),
+        "double": number(text, "double bookings"),
+        "unknown": number(text, "unknown bookings"),
+        "unknown_saved": int(re.search(r"of which saved: (\d+)", text)[1]),
+    }
+    return run
+
+
+def spread(values):
+    values = sorted(values)
+    return {"median": statistics.median_high(values) if NEVER in values else round(statistics.median(values), 2), "low": values[0], "high": values[-1]}
+
+
+def plain(data):
+    """JSON has no infinity."""
+    if isinstance(data, dict):
+        return {key: plain(item) for key, item in data.items()}
+    if isinstance(data, list):
+        return [plain(item) for item in data]
+    return "not back" if data == NEVER else data
+
+
+def cell(numbers, unit=""):
+    show = lambda n: "not back" if n == "not back" else f"{n:g}{unit}"
+    if numbers["low"] == numbers["high"]:
+        return show(numbers["median"])
+    return f"{show(numbers['median'])} ({show(numbers['low'])} to {show(numbers['high'])})"
+
+
+def table(facts):
+    lines = ["| Test | Basic: failed requests | Basic: recovery | Hardened: failed requests | Hardened: recovery |", "|---|---|---|---|---|"]
+    for test, title in TESTS.items():
+        if test not in facts["table"]:
+            continue
+        cells = [title]
+        for setup in ("basic", "hardened"):
+            row = facts["table"][test].get(setup)
+            cells += [cell(row["failed"]), cell(row["recovery_s"], " s") if row["recovery_s"]["high"] != 0 else "nothing failed"] if row else ["no valid run"] * 2
+        lines.append("| " + " | ".join(cells) + " |")
+    return "\n".join(lines)
+
+
+def constant(file, pattern):
+    return int(re.search(pattern, (Path(__file__).parent / file).read_text(encoding="utf-8"), re.M)[1])
+
+
+def main():
+    rounds = (RESULTS / f"{PREFIX}-rounds.txt").read_text(encoding="utf-8")
+    runs = [read_run(RESULTS / Path(file).name, int(n)) for n, file in re.findall(r"^round (\d+): (\S+) ", rounds, re.M)]
+    commits = {run["commit"] for run in runs}
+    assert len(commits) == 1, f"the runs come from more than one commit: {commits}"
+    valid = [run for run in runs if run["valid"]]
+    total = lambda some, name: sum(run.get(name, 0) for run in some)
+    counts = ("confirmed", "lost", "double", "unknown", "unknown_saved")
+    cost = (RESULTS / "cost.txt").read_text(encoding="utf-8")
+    sessions = [
+        {"created": c, "deleted": d, "hours": float(h), "usd": float(u)}
+        for c, d, h, u in re.findall(r"^(\S+Z) (\S+Z) +([\d.]+) +([\d.]+)$", cost, re.M)
+    ]
+    hours, usd = re.search(r"^total: ([\d.]+) hours, ([\d.]+) USD", cost, re.M).groups()
+    facts = {
+        "commit": commits.pop(),
+        "method": {
+            "nodes": constant("terraform/main.tf", r"node_count = (\d+)"),
+            "seats_per_second": constant("load.js", r"^const RATE = (\d+)"),
+            "slow_means_failed_after_s": constant("bookings.awk", r"SLOW = (\d+)"),
+            "good_seats_in_a_row": constant("bookings.awk", r"IN_A_ROW = (\d+)"),
+            "node_off_minutes": constant("failure_test.sh", r"^OFF=(\d+)") // 60,
+            "user_c_asks_later_s": constant("failure_test.sh", r"^LATE=(\d+)"),
+            "timeout_s": constant("load.js", r"TIMEOUT \|\| (\d+)"),
+        },
+        "rounds": max(run["round"] for run in runs),
+        "runs_total": len(runs),
+        "runs_valid": len(valid),
+        "runs_bad": len(runs) - len(valid),
+        "table": {
+            test: {
+                setup: {"valid_runs": len(some), "failed": spread([r["failed"] for r in some]), "recovery_s": spread([r["recovery_s"] for r in some])}
+                for setup in ("basic", "hardened")
+                if (some := [r for r in valid if (r["setup"], r["test"]) == (setup, test)])
+            }
+            for test in TESTS
+            if any(r["test"] == test for r in valid)
+        },
+        "totals_valid_runs": {name: total(valid, name) for name in counts},
+        "totals_all_runs": {name: total(runs, name) for name in counts},
+        "runs": runs,
+        "phase3_hardened_app_node": [read_run(RESULTS / f"phase3-hardened-app-node-{n}.txt") for n in (1, 2)],
+        "cost": {
+            "usd_per_hour": float(re.search(r"List price: ([\d.]+)", cost)[1]),
+            "sessions": sessions,
+            "hours": float(hours),
+            "usd": float(usd),
+        },
+    }
+    facts = plain(facts)
+    (RESULTS / ("facts.json" if PREFIX == "phase4" else f"{PREFIX}-facts.json")).write_text(json.dumps(facts, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print(table(facts))
+    if PREFIX == "phase4" and README.exists():
+        text = README.read_text(encoding="utf-8")
+        new = re.sub(r"(<!-- table from facts.py -->\n).*?(<!-- end -->)", lambda m: f"{m[1]}{table(facts)}\n{m[2]}", text, flags=re.S)
+        README.write_text(new, encoding="utf-8", newline="\n")
+
+
+if __name__ == "__main__":
+    main()

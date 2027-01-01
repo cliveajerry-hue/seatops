@@ -8,7 +8,10 @@
 #   app-node    power off node 2, which has an app pod but not the main database
 #   db-node     power off node 1, which has the main database, the leading Kubernetes controller and the leading
 #               database operator. In hardened it also has an app pod
-# Without a TEST it runs all of them in this order, about 80 minutes. Writes results/phase3-SETUP-TEST-RUN.txt and .tsv.
+# Without a TEST it runs all of them in this order, about 70 minutes. ./final.sh runs the final rounds.
+# Writes results/phase4-SETUP-TEST-RUN.txt, every answer in .tsv and every booking of the database in -bookings.tsv.
+# In hardened also results/phase4-logs-SETUP-TEST-RUN.txt, what the cluster logged around the failure.
+# TRIAL=1 runs short tests and writes results/trial-* instead. They only show that the scripts work.
 set -euo pipefail
 cd "$(dirname "$0")"
 . ./results.sh
@@ -21,8 +24,10 @@ CRASH_SECONDS=240 # how long A and B book in the tests without a power off
 NODE_SECONDS=690  # the same with a power off. With LATE it must stay under the 14 minutes a login may be old
 SEATS=2000
 MIN_CREDITS=10
+PREFIX=phase4 KIND="Final failure test"
+if [ "${TRIAL:-}" = 1 ]; then LATE=60 BEFORE=30 OFF=180 CRASH_SECONDS=120 NODE_SECONDS=330 PREFIX=trial KIND="Short trial of the scripts, not a result"; fi
 
-usage() { sed -n '3,13s/^# \{0,1\}//p' "$0"; exit 1; }
+usage() { sed -n '3,16s/^# \{0,1\}//p' "$0"; exit 1; }
 setup=${1:-}
 [[ $setup =~ ^(basic|hardened)$ ]] || usage
 shift
@@ -34,7 +39,7 @@ if [ "$setup" = basic ]; then copies=1 standbys=0 app_nodes="seatops-2"; else co
 work=$(mktemp -d) # every test gets its own folder $tmp in here
 tmp=$work
 stop_everything() { # also when a test stops halfway: no load goes on, and no node stays off
-  touch "$tmp/stop" "$tmp/internet.stop"
+  touch "$tmp/stop" "$tmp/site1.stop" "$tmp/site2.stop"
   k6_stop
   if [ -s "$tmp/node_off" ]; then az vm start -g seatops-rg -n "$(cat "$tmp/node_off")" -o none; fi
 }
@@ -84,6 +89,26 @@ operator_to_node_1() {
     kc -n cnpg-system delete pod "$(operator_leader)" >/dev/null || true
     sleep 5
     kc -n cnpg-system rollout status deployment/cloudnative-pg --timeout=120s >/dev/null
+  done
+}
+
+# The same for etcd, the store behind the Kubernetes API. The leader hands over to a member that is up to date, which is a
+# normal etcd operation and restarts nothing. Only the leader accepts the request.
+# MoveLeader in https://github.com/etcd-io/etcd/blob/v3.6.0/api/etcdserverpb/rpc.proto
+etcd_leader() { awk '/ leader$/ {print $1}' <<<"$1"; } # ANSWERS OF etcd_state
+etcd_to_node_1() {
+  local tries=6 leader
+  until leader=$(etcd_leader "$(each_node etcd_state)"); [ "$leader" = seatops-1 ]; do
+    tries=$((tries - 1))
+    [ "$tries" -gt 0 ] || return 1
+    [ -z "$leader" ] || ./seatops.sh ssh "${leader#seatops-}" sudo bash -s <<'NODE' || true
+set -euo pipefail
+tls=/var/lib/rancher/k3s/server/tls/etcd
+ask() { curl -fsS -m 10 --cacert $tls/server-ca.crt --cert $tls/client.crt --key $tls/client.key -d "$2" "https://127.0.0.1:2382/v3/$1"; }
+id=$(ask cluster/member/list '{}' | python3 -c 'import json, sys; print(*[m["ID"] for m in json.load(sys.stdin)["members"] if m["name"].startswith("seatops-1-")])')
+ask maintenance/transfer-leadership "{\"targetID\":\"$id\"}" >/dev/null
+NODE
+    sleep 5
   done
 }
 
@@ -142,7 +167,7 @@ checks() {
   is "Kubernetes controller leader" "$(controller_leader)" seatops-1
   is "database operator leader" "$(operator_node)" seatops-1
   is "app image already on" "$(each_node app_image | grep -c ok) nodes" "3 nodes"
-  echo "etcd leader, not controlled: $(awk '/leader/ {print $1}' <<<"$etcd")"
+  is "etcd leader" "$(etcd_leader "$etcd")" seatops-1
   check_credits
 }
 
@@ -210,7 +235,7 @@ wait_for_saves() {
 }
 
 run_test() { # TEST LOG
-  local test=$1 log=$2 seconds=$CRASH_SECONDS offset offset_after start off_ms load probe watcher proof n label="" node="" container="" args=()
+  local test=$1 log=$2 seconds=$CRASH_SECONDS offset offset_after start off_ms load site1 site2 watcher proof n hit label="" node="" container="" args=()
   case $test in
     app-crash) node=2 container=app label=app=lastseat ;;
     db-crash) node=1 container=postgres label=cnpg.io/cluster=db ;;
@@ -223,7 +248,8 @@ run_test() { # TEST LOG
   echo
   echo "== load"
   echo "2 new seats per second for $seconds s, users A and B at the same moment, user C $LATE s later. New connection each, 45 s timeout"
-  ./probe.sh http://www.msftconnecttest.com/connecttest.txt "$tmp/internet" & probe=$!
+  ./probe.sh http://www.msftconnecttest.com/connecttest.txt "$tmp/site1" & site1=$!
+  ./probe.sh http://detectportal.firefox.com/success.txt "$tmp/site2" & site2=$!
   watch_cluster >"$tmp/story" & watcher=$!
   : >"$log"
   k6_load "$log" -e HOST="$HOST" -e SECONDS="$seconds" -e LATE="$LATE" & load=$!
@@ -231,8 +257,8 @@ run_test() { # TEST LOG
   start=$(awk -F'\t' 'NR == 1 { printf "%.0f", $3 - ($2 - 1) * 500 }' "$log")
   if [ -z "$start" ]; then
     bad "k6 did not start"
-    touch "$tmp/stop" "$tmp/internet.stop"
-    wait "$load" "$probe" "$watcher" || true
+    touch "$tmp/stop" "$tmp/site1.stop" "$tmp/site2.stop"
+    wait "$load" "$site1" "$site2" "$watcher" || true
     return
   fi
   start=$((start - offset)) # on the laptop's clock
@@ -242,6 +268,7 @@ run_test() { # TEST LOG
   echo "$(stamp) memory in MB under load"
   each_node node_memory
   until_ms $((start + BEFORE * 1000))
+  hit=$EPOCHSECONDS
   [ "$test" != none ] || args=(-v none=1)
   if [ -n "$node" ]; then args=(-v "failed_at=$(($(now_ms) + offset))"); fi
   if [ -n "$container" ]; then
@@ -271,8 +298,8 @@ run_test() { # TEST LOG
   fi
   wait "$load" || bad "k6 failed"
   echo "$(stamp) load ended"
-  touch "$tmp/internet.stop"
-  wait "$probe"
+  touch "$tmp/site1.stop" "$tmp/site2.stop"
+  wait "$site1" "$site2"
 
   echo
   echo "== after the load"
@@ -284,10 +311,8 @@ run_test() { # TEST LOG
   echo "k6's clock against the laptop's: $offset ms before, $offset_after ms after"
   ((offset_after - offset < 300 && offset - offset_after < 300)) || bad "the two clocks drifted apart"
   check_credits
-  awk -F'\t' '$3 != 200 { failed++; if (++run > worst) worst = run; next } { run = 0 }
-    END { printf "another website, asked once a second: %d failed of %d, %d in a row\n", failed, NR, worst; exit worst > 1 || NR < seconds }' seconds="$seconds" "$tmp/internet" ||
-    bad "the online check failed more than once in a row, or did not run"
-  db "SELECT b.id, b.seat_id, upper(left(u.email, 1)), b.status FROM bookings b JOIN users u ON u.id = b.user_id ORDER BY b.id" | tr '|' '\t' >"$tmp/db" ||
+  awk -v seconds="$seconds" -f online.awk "$tmp/site1" "$tmp/site2" || bad "the laptop was offline, or the online check did not run"
+  db "SELECT b.id, b.seat_id, upper(left(u.email, 1)), b.status FROM bookings b JOIN users u ON u.id = b.user_id ORDER BY b.id" | tr '|' '\t' >"${log%.tsv}-bookings.tsv" ||
     bad "could not read the bookings from the database"
   for _ in {1..20}; do [ "$(sed -n 's/.* alerts firing: //p' "$tmp/story" | tail -1)" != none ] || break; sleep 3; done
   touch "$tmp/stop"
@@ -296,9 +321,13 @@ run_test() { # TEST LOG
   echo "== what the cluster did"
   cat "$tmp/story"
   ./why_restarted.sh || true # a database process can also end itself
+  if [ "$setup" = hardened ] && [ -n "$node" ]; then # the next setup deletes these logs
+    ./log_story.sh "$(date -u -d "@$((hit - 5))" +%FT%T)" "$(date -u -d "@$((hit + 150))" +%FT%T)" "results/$PREFIX-logs-$(basename "$log" .tsv | cut -d- -f2-).txt" >/dev/null || echo "could not save the logs"
+  fi
   echo
   echo "== result"
-  awk -v seconds="$seconds" -v late="$LATE" "${args[@]}" -f bookings.awk "$tmp/db" "$log" || touch "$tmp/bad"
+  echo "given to bookings.awk: seconds=$seconds late=$LATE ${args[*]}" | sed 's/ -v//g' # facts_test.py needs these
+  awk -v seconds="$seconds" -v late="$LATE" "${args[@]}" -f bookings.awk "${log%.tsv}-bookings.tsv" "$log" || touch "$tmp/bad"
 }
 
 value() { sed -n "s/^$2: //p" "$1" | tail -1; } # FILE NAME
@@ -321,8 +350,8 @@ MASK='s/[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/ID/g; s/\b([0-9]{1,3}
 files=()
 for t; do
   run=1
-  while [ -e "results/phase3-$setup-$t-$run.txt" ]; do run=$((run + 1)); done
-  name=results/phase3-$setup-$t-$run
+  while [ -e "results/$PREFIX-$setup-$t-$run.txt" ]; do run=$((run + 1)); done
+  name=results/$PREFIX-$setup-$t-$run
   files+=("$name.txt")
   tmp=$work/$t
   mkdir "$tmp"
@@ -330,12 +359,13 @@ for t; do
   (
     set -e
     trap stop_everything EXIT
-    header "Phase 3 failure test: $t in $setup, run $run. DEV check, not a final result."
+    header "$KIND: $t in $setup, run $run."
     echo "Failures and recovery time: users A and B only. Lost, double and unknown bookings: all three users"
     echo
     wait_healthy || touch "$tmp/bad" "$tmp/broken"
     leader_to_node_1 || bad "could not move the Kubernetes controller leader to seatops-1"
     operator_to_node_1 || bad "could not move the database operator leader to seatops-1"
+    etcd_to_node_1 || bad "could not move the etcd leader to seatops-1" # last, because a restart of k3s can move it
     ./seatops.sh setup "$setup" >"$tmp/setup" 2>&1 || { tail -20 "$tmp/setup"; bad "the setup failed"; touch "$tmp/broken"; }
     if [ ! -e "$tmp/broken" ]; then run_test "$t" "$name.tsv"; fi
     echo
